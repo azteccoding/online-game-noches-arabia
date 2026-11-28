@@ -4,6 +4,16 @@
 import * as THREE from 'three';
 import { ANCHO, ALTO, U } from './medidas.js';
 import { crearMateriales, crearEntorno, crearAmbiente } from './ambiente.js';
+
+// Sube a la tarjeta cada textura cargada con TextureLoader en cuanto llega (ver «rendererActual» abajo).
+let rendererActual = null, subidaInstalada = false;
+function instalarSubida() {
+  if (subidaInstalada) return; subidaInstalada = true;
+  const cargar = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, alCargar, alProgreso, alFallar) {
+    return cargar.call(this, url, (t) => { try { rendererActual?.initTexture(t); } catch { /* si no se puede, se sube al dibujarla, como antes */ } alCargar?.(t); }, alProgreso, alFallar);
+  };
+}
 import { crearTablero } from './tablero.js';
 import { crearFichas, ALTO_FICHA } from './fichas.js';
 import { crearDados } from './dados.js';
@@ -66,12 +76,19 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   const renderer = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const maxTex = renderer.capabilities.maxTextureSize;
+  // Jorge (28 nov): en la PC las animaciones «se traban, como si tardara en cargar». three sube cada textura a la tarjeta la primera
+  // vez que la dibuja: una pintura de monito, animal o barco que aparece a media animación (otra vista del monito al girar, el
+  // dhow al zarpar) congelaba ese cuadro. Ahora cada textura se sube en cuanto termina de cargar, fuera de la animación.
+  rendererActual = renderer; instalarSubida();
 
   // --- Calidad: se bajan primero las sombras; la nitidez del mapa (densidad de píxeles) es lo último que se toca
   const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
   const NIVEL = {
-    alta: () => ({ sombra: movil || maxTex < 8192 ? 2048 : 4096, pr: dpr(), detalle: true }),
+    // Jorge (28 nov): «en iPhone las animaciones se ven perfectas, en PC como que se cortan o se traban, como si tardara en cargar».
+    // En la PC la sombra era de 4096 en reposo y bajaba a 2048 al empezar cada animación (y volvía a 4096 al acabar): cada cambio
+    // tira y vuelve a crear el mapa de sombras (64 MB), y eso se notaba como un tirón al arrancar cada viaje, pelea o ronda. Ahora
+    // es de 2048 siempre, como en el iPhone, y ya no cambia de tamaño.
+    alta: () => ({ sombra: 2048, pr: dpr(), detalle: true }),
     media: () => ({ sombra: 2048, pr: dpr(), detalle: true }),
     baja: () => ({ sombra: 1024, pr: Math.min(dpr(), 1.5), detalle: true }),
   };
@@ -226,7 +243,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
     amb.actualizar(t - desfase, camara.cam); renderer.toneMappingExposure = amb.cielo.exposicion * (1 - 0.3 * ifrit.nivel);
     const vista = camara.leer();
     const agitado = ronda.enCurso || pelea.activa || ifrit.activo || fichas.fichas.some((f) => f.viaje || f.laud);
-    tamSombra(agitado ? Math.min(sombraBase(), 2048) : sombraBase());
+    tamSombra(agitado ? Math.min(sombraBase(), 2048) : sombraBase());      // con la sombra de 2048 (o menos) ya no cambia de tamaño
     tablero.superficie.ponerLuna(amb.dirLuna, COLOR_LUNA, 1.6 * amb.cielo.noche);
     tablero.superficie.actualizar(t, dt, camara.cam, vista, !camara.enVuelo && !abajo);
     if (cuadros < 4 || conIfrit || sombraSucia || amb.cielo.tomarSucio()) { renderer.shadowMap.needsUpdate = true; sombraSucia = false; }
