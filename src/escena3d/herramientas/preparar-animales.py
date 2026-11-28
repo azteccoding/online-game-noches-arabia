@@ -17,7 +17,10 @@ R = sys.argv[3] if len(sys.argv) > 3 else os.path.abspath(os.path.join(os.path.d
 AJ = {
   'caballo': dict(asiento=0.42, patas=True),
   'camello': dict(asiento=0.5, patas=True, repartir=True),      # repartir: su perfil pinta las cuatro patas bien separadas (ver más abajo)
-  'burro': dict(asiento=0.5, patas=True),
+  # umbral / tapar (Jorge, 28 de noviembre: «el burro se ve horrible»): su fondo verde grisáceo se parece al gris claro de las patas y
+  # la panza; solo por distancia de color el recorte se comía pedazos de las patas. verde: además cuenta como burro lo que no tira
+  # a verde como el fondo (verde = G − (R + B) / 2: el fondo da unos 26; el pelo gris, menos de 12).
+  'burro': dict(asiento=0.5, patas=True, verde=14, tapar=30),
   'caballoMongol': dict(asiento=0.45, patas=True),
   'dhow': dict(asiento=0.5, patas=False, fino=(0.66, 0.12)),      # fino: por encima de esa fracción de la altura (la vela y la jarcia) el relieve se queda en esa parte: una vela es plana
   'lampara': dict(asiento=0.5, patas=False),
@@ -35,6 +38,7 @@ borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6]
 fondo = np.median(borde, axis=0)
 dist = np.sqrt(((im - fondo) ** 2).sum(axis=2))
 m = dist > 30
+if AJ.get('verde'): m |= ((im[..., 1] - (im[..., 0] + im[..., 2]) / 2) < AJ['verde']) & (dist > 8)
 m = ndi.binary_opening(m, iterations=1)
 lab, n = ndi.label(m)
 tam = ndi.sum(m, lab, range(1, n + 1))
@@ -66,7 +70,7 @@ filas = np.nonzero(ms.any(axis=1))[0]; sy0, sy1 = filas[0], filas[-1] + 1
 ms = ms[sy0:sy1]; mf = mf[sy0:sy1]
 # se tapan solo los agujeros chicos (brillos, motas); el hueco grande de una cuerda en lazo o del asa se queda abierto
 hoyos, nh = ndi.label(ndi.binary_fill_holes(ms) & ~ms)
-if nh: ms = ms | np.isin(hoyos, 1 + np.nonzero(ndi.sum(np.ones_like(ms), hoyos, range(1, nh + 1)) < 150)[0])
+if nh: ms = ms | np.isin(hoyos, 1 + np.nonzero(ndi.sum(np.ones_like(ms), hoyos, range(1, nh + 1)) < AJ.get('tapar', 150))[0])
 img = np.asarray(Image.open(hoja).convert('RGB'))[sy0:sy1, sx0:sx1]
 th, tw = ms.shape
 # --- grosor por fila desde la vista de frente: media longitud de los tramos (cuerpo entero o cada pata)
