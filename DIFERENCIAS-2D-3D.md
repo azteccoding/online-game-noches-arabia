@@ -202,3 +202,6 @@ Punto de partida: el 3D salió del 2D en el commit `379b798` (23 de noviembre de
 | 28 nov | **Mensaje M3 de Averroes**: responde bien 2 Cartas de Trivias en tus 2 próximos turnos (plazo 2 turnos), porque ya sale una sola trivia por turno. | 2 trivias en el mismo turno, plazo 3. | b4040ba |
 | 28 nov | **Teclas nuevas**: en el Bazar, Shift + flecha derecha pasa a la pestaña de la derecha (Comprar → Vender → Tratos) y Shift + flecha izquierda a la de la izquierda; en Acciones, Ctrl + Shift + Enter abre o cierra los detalles de la fila marcada. | Sin esas teclas. | 4dd6e6a |
 | 28 nov | **Cámara y dados**: tirar los dados nunca lleva la cámara hacia ellos; se queda donde está y los dados caen en un claro cerca de donde mira. | El 2D no tiene cámara. | 01daeb0 |
+| 28 nov | **PRUEBA (se puede quitar)**: el dado pasa siempre por enfrente de donde está la cámara, aunque no caiga ahí. Para quitarlo: git revert 2102ddd. | El 2D no tiene cámara. | 2102ddd |
+| 28 nov | **Animaciones fluidas en PC**: la sombra ya no cambia de tamaño al empezar cada animación (eso trababa un instante) y las pinturas se suben a la tarjeta de video al cargar, no la primera vez que se ven. | El 2D no tiene 3D. | 7b8d946 |
+| 28 nov | **Herido no resta**: estar herido ya no quita 1 en la pelea (Jorge, 12:29 en México). | Herido −1 en la pelea. | b40c0ac |
