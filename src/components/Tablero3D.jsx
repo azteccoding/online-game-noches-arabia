@@ -28,7 +28,7 @@ function fichasDe(jugadores, e3d, turnoPid) {
   })).concat(rival);
 }
 
-export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemadas, ciudadesAlcance, ciudadActiva, onCiudad, ronda, orden, pend, dados, misDinares }) {
+export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemadas, tormenta, ciudadesAlcance, ciudadActiva, onCiudad, ronda, orden, pend, dados, misDinares }) {
   const cont = useRef(null);
   const [lista, setLista] = useState(false);
   const [progreso, setProgreso] = useState('Desplegando el mapa…');
@@ -111,6 +111,8 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   // --- Ciudades tomadas por los cruzados, y ciudades a las que puedes viajar
   const huellaQuemadas = (quemadas || []).join('|');
   useEffect(() => { if (lista) escenaActual()?.ponerCiudadesQuemadas(quemadas || []); }, [lista, huellaQuemadas]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Jorge (28 de noviembre): con la tormenta de arena (E3) se levanta un poco de polvo en Bagdad.
+  useEffect(() => { if (lista) escenaActual()?.ponerTormenta?.(tormenta ? ['Bagdad'] : []); }, [lista, !!tormenta]);   // eslint-disable-line react-hooks/exhaustive-deps
   const miCiudad = jugadores[miId]?.ciudad;
   const huellaAlcance = ciudadesAlcance ? [...ciudadesAlcance].sort().join('|') : '';
   useEffect(() => { if (lista) escenaActual()?.resaltarCiudades(ciudadesAlcance ? [...ciudadesAlcance] : [], { desde: miCiudad }); }, [lista, huellaAlcance, miCiudad]);   // eslint-disable-line react-hooks/exhaustive-deps

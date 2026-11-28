@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, ANCHO, ALTO, aMundo, PALETA } from './medidas.js';
 import { crearSuperficie } from './mapa.js';
 import { crearFuego } from './fuego.js';
+import { crearPolvareda } from './polvareda.js';
 import { texResplandor } from './texturas.js';
 import { lienzo, aTextura, texGuion, texAro } from './texturas.js';
 import { unir, rectRedondeado, MESA_Y } from './ambiente.js';
@@ -269,6 +270,7 @@ export async function crearTablero(escena, mats, recursos, renderer, { ciudades:
       if (v) { r.vb.material.opacity = 0.62 * r.nivel; r.vl.material.opacity = 0.95 * r.nivel; }
     }
     tVivo.offset.x = -t * 1.6; tVivoInv.offset.x = t * 1.6;
+    for (const c of ciudades.values()) if (c.polvo) { c.nivelPolvo += ((c.tormenta ? 1 : 0) - c.nivelPolvo) * (1 - Math.exp(-dt * 1.5)); c.polvo.grupo.scale.setScalar(c.escBase * s); const vivas = c.polvo.actualizar(dt, c.tormenta ? c.nivelPolvo : 0); if (!c.tormenta && !vivas) { c.polvo.destruir(); c.polvo = null; } }
     for (const c of ciudades.values()) if (c.fuego) { c.ardor += ((c.quemada ? 1 : 0) - c.ardor) * (1 - Math.exp(-dt * 3)); c.fuego.grupo.scale.setScalar(c.escBase * s); c.fuego.actualizar(t + c.pos.x, c.ardor); if (c.ardor > 0.01) sucio = sucio || false; if (!c.quemada && c.ardor < 0.01) { c.nodo.remove(c.fuego.grupo); c.fuego.destruir(); c.fuego = null; } }
   }
   // Ciudades quemadas: arden (llamas sobre la ciudad, cúpula tiznada) hasta que se quiten de la lista.
@@ -279,6 +281,16 @@ export async function crearTablero(escena, mats, recursos, renderer, { ciudades:
       const arde = q.has(c.id); if (arde === !!c.quemada) continue;
       c.quemada = arde; c.matCupula.color.setHex(arde ? 0x3a2a22 : c.colorCupula); c.matCupula.envMapIntensity = arde ? 0.3 : c.capital ? 1.3 : 1.1;
       if (arde && !c.fuego) { c.fuego = crearFuego(tLlama, { alto: 1.5, ancho: 0.62, suelo: 0.02 + Math.max(0, -c.nodo.position.y) }); c.ardor = 0; c.fuego.grupo.position.y = 0.3; c.nodo.add(c.fuego.grupo); }
+    }
+    sucio = true;
+  }
+  // Tormenta de arena (evento E3, Jorge, 28 de noviembre): un poco de polvo se levanta en las ciudades de la lista (Bagdad).
+  let tPolvo = null;      // nubecilla más llena que el resplandor de las llamas: sobre el pergamino claro se nota
+  function ponerTormenta(ids) {
+    const q = new Set(ids || []);
+    for (const c of ciudades.values()) {
+      c.tormenta = q.has(c.id);
+      if (c.tormenta && !c.polvo) { c.polvo = crearPolvareda(tPolvo ||= texResplandor(96, [[0, 'rgba(255,255,255,.95)'], [0.45, 'rgba(255,255,255,.7)'], [0.8, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]), { suelo: 0.04 + Math.max(0, -c.nodo.position.y) }); c.nivelPolvo = 0; c.nodo.add(c.polvo.grupo); }
     }
     sucio = true;
   }
@@ -293,5 +305,5 @@ export async function crearTablero(escena, mats, recursos, renderer, { ciudades:
     }
     return mejor;
   }
-  return { obstaculos: { cajas, ciudades: CIUDADES }, ponerQuemadas, cercaniaFuego, grupo, mapa, superficie: sup, relieve: rel, ciudades, rutas, blancos, altura, crearRotulos, enfocar, marcarAlcance, actualizar, get sucio() { return sucio; } };
+  return { obstaculos: { cajas, ciudades: CIUDADES }, ponerQuemadas, ponerTormenta, cercaniaFuego, grupo, mapa, superficie: sup, relieve: rel, ciudades, rutas, blancos, altura, crearRotulos, enfocar, marcarAlcance, actualizar, get sucio() { return sucio; } };
 }
