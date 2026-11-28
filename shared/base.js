@@ -283,7 +283,7 @@ export const LAMPARA = { precio: 8, ciudades: ['Bagdad', 'Basra', 'Isfahán', 'A
 export const ALFORJA = { ciudad: 'Basra', inicial: 4, precio: 6, reventa: 7, venta: 1, guarda: 2, turnos: 3, maxSin: 1, maxCon: 3 };
 // Silla de montar y alforja (Jorge, 28 de noviembre): «si compras silla de montar o alforjas ahora no pierdes tu turno, puedes seguir con tu
 // acción principal con caballo (en caso de silla de montar) o con camello (si tienes alforjas). Las sillas solo se venden en Andalucía.»
-// Precio, existencias y duración de la silla, como la alforja (por confirmar con Jorge): 4 en Andalucía a 6, dura 3 turnos, no pesa.
+// Precio, existencias y duración de la silla, como la alforja (Jorge lo confirmó el 28 de noviembre): 4 en Andalucía a 6, dura 3 turnos, no pesa.
 export const SILLA = { ciudad: 'Andalucía', inicial: 4, precio: 6, venta: 1, turnos: 3, max: 1 };
 export const MONTURA_SIGUE = { caballo: 'silla', camello: 'alforja' };   // animal -> carta con la que viajar en él no termina el turno
 export const viajeTerminaTurno = (data, j, ref) => !!data.objetos.transportes?.[ref]?.terminaTurno && !(MONTURA_SIGUE[ref] && tieneItem(j, MONTURA_SIGUE[ref]));
