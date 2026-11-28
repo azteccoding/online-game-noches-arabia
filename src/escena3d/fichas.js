@@ -2,7 +2,7 @@
 // Viajan por la ruta real caminando, o sobre su montura si tienen una (ver monturas.js); en las rutas de mar suben a un dhow
 // (ver dhow.js) y cruzan navegando, con animal y todo. La alfombra mágica vuela en línea directa, sin tocar el suelo ni el agua.
 import * as THREE from 'three';
-import { crearMontura, esAnimal, TRANSPORTES } from './monturas.js';
+import { crearMontura, ponerArreo, esAnimal, TRANSPORTES } from './monturas.js';
 import { NIVEL_MAR } from './relieve.js';
 import { texAro } from './texturas.js';
 import { crearArma, crearEscudo } from './armas.js';
@@ -141,7 +141,14 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (tipo === f.transporte) return;
     if (f.montura) { escena.remove(f.montura.grupo); f.montura.destruir(); f.montura = null; }
     f.transporte = tipo; f.mont = 0; f.marcha = 0;
-    if (tipo) { f.montura = crearMontura(tipo); f.montura.grupo.visible = tipo !== 'alfombra'; escena.add(f.montura.grupo); }
+    if (tipo) { f.montura = crearMontura(tipo); f.montura.grupo.visible = tipo !== 'alfombra'; escena.add(f.montura.grupo); ponerArreos(f); }
+    cambios = true;
+  }
+  // Arreos (Jorge, 28 de noviembre): la silla de montar puesta en el caballo y las alforjas en el camello, si el jugador las tiene.
+  // Van con la montura: si cambia de animal, se le ponen al nuevo (ponerArreo no hace nada en un animal que no le toca).
+  function ponerArreos(f) {
+    if (!f.montura) return;
+    for (const k of ['silla', 'alforja']) ponerArreo(f.montura, k, !!f.arreos?.[k]);
     cambios = true;
   }
 
@@ -274,7 +281,9 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (j.arma !== undefined) f.arma = j.arma || ''; else if (nuevo) f.arma = f.pj.arma || '';
     if (j.escudo !== undefined) { f.conEscudo = !!j.escudo; Promise.resolve(p).then(() => ponerEscudo(f), () => {}); }
     if (j.turno !== undefined) f.turno = !!j.turno;
+    if (j.silla !== undefined || j.alforja !== undefined) { f.arreos = { ...f.arreos }; if (j.silla !== undefined) f.arreos.silla = !!j.silla; if (j.alforja !== undefined) f.arreos.alforja = !!j.alforja; }
     if (j.transporte !== undefined) ponerTransporte(f, j.transporte);
+    if (j.silla !== undefined || j.alforja !== undefined) ponerArreos(f);
     if (j.esclavo !== undefined) ponerEsclavo(f, j.esclavo);
     if (j.cargador !== undefined) ponerEsclavo(f, j.cargador, CARGADOR);
     if (j.esclavas !== undefined) { const l = String(j.esclavas || '').split(',').filter(Boolean); ESCLAVAS_F.forEach((A, i) => ponerEsclavo(f, l[i] ? 'EA' + l[i] : false, A)); }      // esclavas: '1,2' = la 1 y la 2

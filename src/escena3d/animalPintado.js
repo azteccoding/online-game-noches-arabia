@@ -10,7 +10,9 @@ const paso = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 
 // datos: el JSON de preparar-animales.py · textura: la vista de perfil · alto: altura total en unidades de mundo
 // centroX: columna de la hoja que queda en z = 0 (por omisión, la del asiento)
-export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, material = {} } = {}) {
+// fuera(rel, y, z): para un arreo puesto encima de otro modelo (la silla en el caballo, las alforjas en el camello), cuánto sale
+// cada punto de cada cáscara (x, en valor absoluto) en lugar de su relieve: así el arreo queda por fuera del animal y no se mete en él.
+export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, material = {}, fuera = null } = {}) {
   const { tw, th, paso: P, gx, gy } = datos, k = alto / th, cx = centroX ?? (datos.asiento ? datos.asiento[0] : tw / 2);
   const zg = b64(datos.z), bits = b64(datos.cubre), cubre = (i, j) => { const n = j * (gx - 1) + i; return (bits[n >> 3] >> (7 - (n & 7))) & 1; };
   // Jorge (24 de noviembre: «el camello tiene 8 patas»): si el perfil pinta las cuatro patas, cada una va en una sola cáscara
@@ -26,7 +28,7 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
     const xp = Math.min(tw, i * P), yp = Math.min(th, j * P), s = c ? -1 : 1;
     const wl = patas ? paso(panza - 0.03 * th, panza + 0.06 * th, yp) : 0;
     const rel = (zg[n] / 255) * datos.zmax * k;
-    pos.push(s * (rel + separa * wl), (th - yp) * k, (cx - xp) * k);
+    pos.push(s * (fuera ? fuera(rel, (th - yp) * k, (cx - xp) * k) : rel + separa * wl), (th - yp) * k, (cx - xp) * k);
     uv.push(xp / tw, 1 - yp / th);
     info.push(s, xp < (datos.medio ?? tw / 2) ? 0 : 1, patas ? paso(panza - 0.08 * th, panza + 0.05 * th, yp) : 0, patas ? paso(yRodilla - 0.02 * th, yRodilla + 0.04 * th, yp) : 0);
     return v;
@@ -61,7 +63,15 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
     P3.needsUpdate = true;
   }
   const enMundo = (p) => new THREE.Vector3(0, (th - p[1]) * k, (cx - p[0]) * k);
-  return { malla, material: mat, geo, moverPatas, k, asiento: datos.asiento ? enMundo(datos.asiento) : null, cabestro: datos.cabestro ? enMundo(datos.cabestro) : null, punto: enMundo,
+  // anchoArriba(y, z, hasta): lo más que sale una cáscara (sin patas) en la columna z, entre las alturas y y hasta (y < hasta):
+  // lo ancho del cuerpo por encima de un punto, que es de donde cuelga lo que se le ponga encima (una manta cae desde lo más ancho)
+  function anchoArriba(y, z, hasta) {
+    const i = Math.round((cx - z / k) / P), j0 = Math.max(0, Math.floor((th - hasta / k) / P)), j1 = Math.min(gy - 1, Math.ceil((th - y / k) / P));
+    if (i < 0 || i >= gx) return 0;
+    let m = 0; for (let j = j0; j <= j1; j++) m = Math.max(m, zg[j * gx + i]);
+    return (m / 255) * datos.zmax * k;
+  }
+  return { malla, anchoArriba, material: mat, geo, moverPatas, k, asiento: datos.asiento ? enMundo(datos.asiento) : null, cabestro: datos.cabestro ? enMundo(datos.cabestro) : null, punto: enMundo,
     largo: tw * k, destruir() { geo.dispose(); mat.dispose(); } };
 }
 

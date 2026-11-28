@@ -9,12 +9,26 @@ import hojaCaballo from './datos/animal-caballo.json';
 import hojaCamello from './datos/animal-camello.json';
 import hojaMongol from './datos/animal-caballoMongol.json';
 import hojaBurro from './datos/animal-burro.json';
+import hojaSilla from './datos/animal-silla.json';
+import hojaAlforjas from './datos/animal-alforjas.json';
 
 // Animales pintados (Jorge, 23 de noviembre): con hoja de vistas, el animal se levanta de su pintura (ver animalPintado.js);
 // sin hoja se usa la talla de abajo. alto: altura total del animal en la hoja (orejas o silla).
 // asiento: altura a la que va sentado el jinete, en fracción de «alto» (el hueco de la silla, no el borrén ni los palos).
 const PINTADO = { caballo: { hoja: hojaCaballo, alto: 1.14, asiento: 0.67 }, camello: { hoja: hojaCamello, alto: 1.2, asiento: 0.85 }, caballoMongol: { hoja: hojaMongol, alto: 0.92, asiento: 0.73 }, burro: { hoja: hojaBurro, alto: 0.86, asiento: 0.7 } };
 if (typeof document !== 'undefined') for (const t in PINTADO) texturaPintada(t);
+
+// Arreos pintados (Jorge, 28 de noviembre de 2026: mandó la hoja de la silla de montar y la de las alforjas). Quien tiene silla y
+// va en caballo lleva la silla puesta; quien tiene alforja y va en camello, las alforjas colgando a los dos lados de la joroba.
+// Se levantan de su hoja igual que los animales (preparar-animales.py silla / alforjas) y van por fuera del cuerpo del animal.
+//   en: la montura que lo lleva · punto: dónde va en la hoja del animal [columna, fila] · apoyo: el mismo punto en la hoja del arreo
+//   escala: píxeles del animal por píxel del arreo · cuelga: true = cada lado sale desde el costado del animal y abulta su propio
+//   grosor (las cestas); false = el relieve del arreo, pero nunca dentro del animal (la silla abraza el lomo)
+const ARREO = {
+  silla: { en: 'caballo', hoja: hojaSilla, punto: [338, 198], apoyo: hojaSilla.asiento, escala: 0.6, cuelga: false },
+  alforja: { en: 'camello', hoja: hojaAlforjas, punto: [430, 72], apoyo: [152, 0], escala: 0.5, cuelga: true },
+};
+if (typeof document !== 'undefined') { texturaPintada('silla'); texturaPintada('alforjas'); }
 
 export const TRANSPORTES = ['burro', 'caballo', 'camello', 'caballoMongol', 'alfombra'];
 export const NOMBRE_TRANSPORTE = { '': 'A pie', burro: 'Burro', caballo: 'Caballo', camello: 'Camello', caballoMongol: 'Caballo mongol', alfombra: 'Alfombra mágica' };
@@ -260,7 +274,32 @@ function crearAnimalPintado(tipo) {
     cuerpo.rotation.z = marcha * (amb ? 0.06 * Math.sin(fase) : 0.012 * Math.sin(fase));
   }
   animar(0, 0, 0);
-  return { tipo, grupo, asiento, cabestro, animar, destruir: () => M.destruir(), get bote() { return bote; }, zancada: A.zancada, vel: A.vel, sonido: A.sonido, cabalga: cuerpo, alto: asiento.y, largo: 0.8, pintado: true };
+  const arreos = {};
+  const mont = { tipo, grupo, asiento, cabestro, animar, get bote() { return bote; }, zancada: A.zancada, vel: A.vel, sonido: A.sonido, cabalga: cuerpo, alto: asiento.y, largo: 0.8, pintado: true,
+    modelo: M, arreos, asientoSolo: asiento.clone(),
+    destruir() { for (const k in arreos) arreos[k].destruir(); M.destruir(); } };
+  return mont;
+}
+
+// Pone (si = true) o quita el arreo «silla» o «alforja» a una montura. Solo en la montura que le toca (ARREO.en): en las demás no hace nada.
+export function ponerArreo(mont, clave, si) {
+  const R = ARREO[clave]; if (!R || !mont?.modelo || mont.tipo !== R.en) return false;
+  const puesto = mont.arreos[clave];
+  if (!si) { if (puesto) { puesto.malla.removeFromParent(); puesto.destruir(); delete mont.arreos[clave]; } }
+  else if (!puesto) {
+    const M = mont.modelo, H = R.hoja, ka = M.k * R.escala, alto = H.th * ka;
+    const P = M.punto(R.punto), oy = P.y - (H.th - R.apoyo[1]) * ka, oz = P.z, arriba = oy + alto, hueco = 0.012;
+    const fuera = R.cuelga ? (rel, y, z) => M.anchoArriba(y + oy, z + oz, arriba) + hueco + rel : (rel, y, z) => Math.max(rel, M.anchoArriba(y + oy, z + oz, arriba) + hueco);
+    const A = crearModeloPintado(H, texturaPintada(clave === 'alforja' ? 'alforjas' : clave), { alto, centroX: R.apoyo[0], fuera });
+    A.malla.position.set(0, oy, oz); mont.cabalga.add(A.malla); mont.arreos[clave] = A;
+  }
+  // con silla, el jinete va sentado en ella (un poco hundido en el asiento)
+  if (clave === 'silla') {
+    const S = mont.modelo.punto(R.punto);
+    if (mont.arreos.silla) mont.asiento.set(0, Math.max(mont.asientoSolo.y, S.y - 0.015), S.z); else mont.asiento.copy(mont.asientoSolo);
+    mont.alto = mont.asiento.y;
+  }
+  return true;
 }
 
 export function crearMontura(tipo) {

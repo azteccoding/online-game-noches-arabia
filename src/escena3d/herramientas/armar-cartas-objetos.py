@@ -90,3 +90,9 @@ for nombre, hoja in [('it-burro', 'burro'), ('it-caballo', 'caballo'), ('it-came
 f = fondo_zoco(); poner(f, vistas(os.path.join(ARTE, 'transportes/alfombra.png'), cierre=3)[0], (40, 250, W - 40, 800), 10); guardar(f, 'it-alfombra')
 # Lámpara de aceite: la misma lámpara pintada (la del genio), de perfil
 f = fondo_zoco(); poner(f, vistas(os.path.join(ARTE, 'transportes/lampara.png'), cierre=3, huecos=120)[0], (110, 260, W - 110, 780)); guardar(f, 'it-lampara')
+# Silla de montar (Jorge, 28 de noviembre): la primera vista de su hoja de cuatro (de lado), sobre el zoco
+hoja_silla = os.path.join(ARTE, 'transportes/silla-de-montar.png')
+if os.path.exists(hoja_silla): f = fondo_zoco(); poner(f, vistas(hoja_silla, cierre=3, huecos=60)[0], (110, 200, W - 110, 820)); guardar(f, 'it-silla')
+# Alforjas (Jorge, 28 de noviembre): la vista de tres cuartos de su hoja (se ven las dos cestas y la correa), sobre el zoco
+hoja_alf = os.path.join(ARTE, 'transportes/alforjas.png')
+if os.path.exists(hoja_alf): f = fondo_zoco(); poner(f, vistas(hoja_alf, cierre=3, huecos=60)[3], (90, 230, W - 90, 800)); guardar(f, 'it-alforja')

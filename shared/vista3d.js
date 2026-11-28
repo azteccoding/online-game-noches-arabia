@@ -55,6 +55,8 @@ export function vista3d(data, e) {
       esclavas: j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclava').map((c) => c.extra?.fig === 2 ? 2 : 1).join(','),
       escudo: !!tieneObj(j, 'OB04'),      // el escudo de cuero va a la vista (Jorge, 12 de noviembre: lo ven su dueño y los demás)
       transporte: ANIMALES.find((r) => tieneItem(j, r)) || null, viaje: viajes[id] || null,
+      // arreos pintados (Jorge, 28 de noviembre): la silla se ve puesta en su caballo y las alforjas en su camello
+      silla: tieneItem(j, 'silla'), alforja: tieneItem(j, 'alforja'),
       // la última vez que tocó el laúd (solo Jamil); callado: esa vez lo callaron en la votación «Que se calle Jamil» (deja de tocar ya)
       laud: lauds[id] ? { ...lauds[id], callado: (callados[id] || 0) > lauds[id].n } : null };
   }

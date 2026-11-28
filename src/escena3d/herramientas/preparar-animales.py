@@ -21,6 +21,10 @@ AJ = {
   'caballoMongol': dict(asiento=0.45, patas=True),
   'dhow': dict(asiento=0.5, patas=False, fino=(0.66, 0.12)),      # fino: por encima de esa fracción de la altura (la vela y la jarcia) el relieve se queda en esa parte: una vela es plana
   'lampara': dict(asiento=0.5, patas=False),
+  # arreos (Jorge, 28 de noviembre): la silla de montar va sobre el caballo y las alforjas sobre el camello (monturas.js ponerArreo).
+  # grosor: media anchura fija, en píxeles (las alforjas: cada cesta por su lado; la vista de frente une las dos con la correa)
+  'silla': dict(asiento=0.5, patas=False),
+  'alforjas': dict(asiento=0.5, patas=False, grosor=55),
 }[aid]
 PASO = 5            # lado de la celda de la malla, en píxeles del recorte
 MAXW = 900          # ancho máximo de la textura
@@ -86,6 +90,7 @@ if AJ['patas']:
 else: panza0 = th
 medio = np.where(np.arange(th) < panza0, extension, medio)
 medio = ndi.uniform_filter1d(np.maximum(medio, 2), 9)
+if AJ.get('grosor'): medio[:] = AJ['grosor']
 dt = ndi.distance_transform_edt(ms)
 Rr = medio[:, None]
 z = np.sqrt(np.maximum(0, Rr ** 2 - (Rr - np.minimum(dt, Rr)) ** 2))
