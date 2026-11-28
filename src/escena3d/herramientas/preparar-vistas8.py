@@ -23,7 +23,7 @@ TH = 896; ALTO = 880; PASO = 8; ZMAX = 44.0
 AZIMUT = [0, -45, -90, -135, 180, 135, 90, 45]
 # eje vertical del cuerpo en cada recorte, en píxeles desde su borde izquierdo con la figura a 880 de alto (medido a ojo sobre la rejilla de control)
 EJES = {'6': [190, 198, 190, 205, 190, 195, 140, 170],      # Zubayda V5-Z (24 nov, ocho pinturas sueltas de Jorge armadas en dos hojas); la v5 anterior: [195, 165, 152, 168, 177, 158, 140, 153]
-        '1': [235, 195, 130, 183, 218, 205, 120, 205],      # Nur al Din: entre la punta del yelmo y el centro de los pies
+        '1': [195, 194, 140, 197, 182, 161, 99, 152],       # Nureddín (28 nov, nueve pinturas sueltas de Jorge en ilustraciones\\nuevas\\nur-al-din\\v2): entre la punta del yelmo y el centro de los pies; la v2 anterior: [235, 195, 130, 183, 218, 205, 120, 205]
         '4': [189, 155, 134, 167, 169, 152, 116, 169],      # Jamil (24 nov): entre el centro del turbante y el centro de los pies; el laúd a la espalda queda fuera del eje
         '4t': [198, 147, 102, 167, 214, 252, 268, 252],     # Jamil sentado tocando el laúd: el centro del turbante (el tronco va derecho bajo la cabeza)
         'B': [185, 155, 140, 170, 171, 160, 120, 190],      # Yafar (24 nov): entre el centro del turbante y el centro de los pies; fila 2 = vistas 5 a 7 rehechas + la 8 de la primera
@@ -31,10 +31,11 @@ EJES = {'6': [190, 198, 190, 205, 190, 195, 140, 170],      # Zubayda V5-Z (24 n
         'EC': [186, 150, 139, 175, 185, 135, 82, 154],      # esclavo cargador abisinio (27 nov): entre el centro de la cabeza y el centro de los pies; la cesta de la espalda queda fuera del eje
         'CO': [241, 258, 189, 240, 233, 199, 103, 185],     # el esposo cornudo de Zein (28 nov, NPC de la Ira del cornudo): entre el centro de la cabeza y el centro de los pies, medido con la máscara
         'EA1': [205, 177, 111, 171, 194, 147, 93, 165],     # esclava abisinia 1 (28 nov, la de la cola de cabello): centro de los pies; en los perfiles, entre los pies y la cabeza (la cola cae atrás)
-        'EA2': [206, 184, 108, 177, 210, 146, 98, 149]}     # esclava abisinia 2 (28 nov, la del cabello rizado suelto): igual     # el esposo cornudo de Zein (28 nov, NPC de la Ira del cornudo): entre el centro de la cabeza y el centro de los pies, medido con la máscara
+        'EA2': [206, 184, 108, 177, 210, 146, 98, 149],     # esclava abisinia 2 (28 nov, la del cabello rizado suelto): igual
+        'G': [142, 120, 101, 143, 142, 143, 142, 156]}      # el genio de la lámpara (28 nov, siete pinturas de Jorge en ilustraciones\\nuevas\\ifrit-genio\\v1; sin las dos de tres cuartos por detrás, esas dos van con la de espaldas): entre el centro del turbante y el de la cintura (la cola de humo se curva)
 # Nur al Din (24 nov): sus hojas de 360° se arman con armar-hojas-360-nur.py (cinco vistas de su hoja técnica y tres de la hoja nueva)
 # mano que empuña (la derecha de la figura) en la vista de frente: fracción del ancho de la tesela y de la altura
-MANO = {'6': [0.116, 0.506], '1': None, '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
+MANO = {'6': [0.116, 0.506], '1': [0.15, 0.525], '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53], 'G': [0.5, 0.4]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
 # fracción de arriba de la figura donde se rellena todo hueco (el brillo del yelmo de Nur al Din es del gris del papel)
 RELLENO_ARRIBA = {'1': 0.14}
 # Figuras que no van de pie (Jamil sentado tocando, 24 nov): (alto de la tesela, alto de la figura) en píxeles, a la misma escala

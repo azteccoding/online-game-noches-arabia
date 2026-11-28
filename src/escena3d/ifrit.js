@@ -68,7 +68,8 @@ export function crearIfrit({ escena, mats, efectos, sonido, camara, tablero, fig
   gCola.setAttribute('position', new THREE.BufferAttribute(pCola, 3)); gCola.setIndex(iCola);
   const cola = new THREE.Mesh(gCola, matHumo); cola.frustumCulled = false; cola.castShadow = true; raiz.add(cola);
   // Genio pintado (Jorge, 23 de noviembre: hoja de vistas de ChatGPT, con el rostro visible): sustituye al torso tallado. Trae su
-  // propia cola de humo; el chorro de la lámpara sube solo hasta la punta de esa cola.
+  // propia cola de humo; el chorro de la lámpara sube solo hasta la punta de esa cola. Desde el 28 de noviembre es de ocho vistas
+  // (siete pinturas de Jorge; las dos de tres cuartos por detrás usan la de espaldas).
   const ALTO_PINTADO = 2.3;
   let figura = null;
   if (figuraGenio) cargarTexturaFigura(figuraGenio.atlas).then((tx) => {
@@ -81,7 +82,7 @@ export function crearIfrit({ escena, mats, efectos, sonido, camara, tablero, fig
   const tinte = new THREE.HemisphereLight(0x39c9c9, 0x101a48, 0); escena.add(tinte);
 
   const E = { fase: 'oculto', t: 0, g: 0, giro: 0, previa: null, resolver: null, pos: new THREE.Vector3(), tHumo: 0, tocada: false };
-  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), c0 = new THREE.Vector3(), vOjo = new THREE.Vector3();
   function centro(u, t, g, out) {      // eje de la cola: u = 0 en la boquilla, 1 en la cintura
     const alto = (ALTO - 1.15) * g * (figura ? 0.42 : 1), bamb = 0.16 * Math.sin(u * 5.5 - t * 1.7) * u * (1 - u * 0.55) + 0.05 * Math.sin(u * 11 + t * 2.3) * u;
     return out.set(lamp.boca.x * (1 - suave(u) * g) + bamb, lamp.boca.y + alto * (u ** 0.85), lamp.boca.z + 0.1 * Math.cos(u * 4.7 - t * 1.3) * u * (1 - u));      // del pico (a un lado) sube hasta quedar sobre la lámpara
@@ -98,6 +99,11 @@ export function crearIfrit({ escena, mats, efectos, sonido, camara, tablero, fig
     const resp = 1 + 0.025 * Math.sin(t * 1.6), esc = Math.max(0.001, g * (0.6 + 0.4 * g)) * (1 + 0.1 * Math.sin(Math.min(1, g) * Math.PI) * (E.fase === 'saliendo' ? 1 : 0));
     torso.position.set(c0.x, c0.y + (figura ? -0.04 : 0.5) * esc, c0.z);
     if (figura) figura.animar(t, { vuelo: 0.6 + 0.4 * g }); torso.scale.set(esc * resp, esc, esc * resp); torso.rotation.set(0.06 * Math.sin(t * 0.9), E.giro + 0.12 * Math.sin(t * 0.6), 0.04 * Math.sin(t * 1.1));
+    // genio de ocho vistas (Jorge, 28 de noviembre): se ve la pintura del lado desde el que mira la cámara
+    if (figura?.ponerAzimut && camara?.cam) {
+      torso.updateMatrixWorld(true); figura.grupo.worldToLocal(vOjo.copy(camara.cam.position));
+      figura.ponerAzimut(Math.atan2(vOjo.x, vOjo.z)); figura.ponerElevacion?.(Math.atan2(vOjo.y, Math.hypot(vOjo.x, vOjo.z)));
+    }
     cabeza.rotation.y = 0.18 * Math.sin(t * 0.5 + 1); llama.rotation.z = 0.25 * Math.sin(t * 2.1); llama.scale.y = 1 + 0.2 * Math.sin(t * 3.3);
     matBrasa.color.setHSL(0.09, 1, 0.55 + 0.12 * Math.sin(t * 6.1));
     luz.position.set(c0.x * 0.4 + 0.35, 0.75 + 0.5 * g, lamp.boca.z + 0.75); luz.intensity = 12 * g; tinte.intensity = 0.55 * g; lamp.gema.emissiveIntensity = 0.6 + 2 * g;
