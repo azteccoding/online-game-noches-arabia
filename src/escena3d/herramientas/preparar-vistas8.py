@@ -32,10 +32,11 @@ EJES = {'6': [190, 198, 190, 205, 190, 195, 140, 170],      # Zubayda V5-Z (24 n
         'CO': [241, 258, 189, 240, 233, 199, 103, 185],     # el esposo cornudo de Zein (28 nov, NPC de la Ira del cornudo): entre el centro de la cabeza y el centro de los pies, medido con la máscara
         'EA1': [205, 177, 111, 171, 194, 147, 93, 165],     # esclava abisinia 1 (28 nov, la de la cola de cabello): centro de los pies; en los perfiles, entre los pies y la cabeza (la cola cae atrás)
         'EA2': [206, 184, 108, 177, 210, 146, 98, 149],     # esclava abisinia 2 (28 nov, la del cabello rizado suelto): igual
+        '2': [202, 175, 151, 162, 200, 188, 134, 175],      # Zein (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\zein\\v1): entre el centro de la cabeza y el del ruedo del vestido
         'G': [142, 120, 101, 143, 142, 143, 142, 156]}      # el genio de la lámpara (28 nov, siete pinturas de Jorge en ilustraciones\\nuevas\\ifrit-genio\\v1; sin las dos de tres cuartos por detrás, esas dos van con la de espaldas): entre el centro del turbante y el de la cintura (la cola de humo se curva)
 # Nur al Din (24 nov): sus hojas de 360° se arman con armar-hojas-360-nur.py (cinco vistas de su hoja técnica y tres de la hoja nueva)
 # mano que empuña (la derecha de la figura) en la vista de frente: fracción del ancho de la tesela y de la altura
-MANO = {'6': [0.116, 0.506], '1': [0.15, 0.525], '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53], 'G': [0.5, 0.4]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
+MANO = {'6': [0.116, 0.506], '1': [0.15, 0.525], '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53], 'G': [0.5, 0.4], '2': [0.06, 0.49]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
 # fracción de arriba de la figura donde se rellena todo hueco (el brillo del yelmo de Nur al Din es del gris del papel)
 RELLENO_ARRIBA = {'1': 0.14}
 # Figuras que no van de pie (Jamil sentado tocando, 24 nov): (alto de la tesela, alto de la figura) en píxeles, a la misma escala
