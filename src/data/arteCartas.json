@@ -100,5 +100,7 @@
   "EJ": {"letra": "mini"},
   "EJ-pierdes": {"letra": "mini"},
   "EJ-ganas": {"letra": "mini"},
-  "EJ-jorasan": {"letra": "mini"}
+  "EJ-jorasan": {"letra": "mini"},
+  "EJ49": {"letra": "mini", "imagen": "EJ-jorasan-dromedario"},
+  "EJ50": {"letra": "mini", "imagen": "EJ-camello-viejo-sahara"}
 }

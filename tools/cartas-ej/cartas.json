@@ -517,7 +517,8 @@
   "regla": [
    "Vas al Jorasán y quedas perdido. Cuando salgas con vida, ganas un camello (con su vida completa)."
   ],
-  "arte": "EJ-jorasan.png"
+  "arte": "EJ-jorasan-dromedario.png",
+  "pos": "60% 30%"
  },
  {
   "id": "EJ50",
@@ -530,8 +531,8 @@
   "regla": [
    "Al camello viejo le queda 1 turno de vida. Si sale impar, se te escapa. Sin lazo, red ni odre no pasa nada."
   ],
-  "arte": "EJ-ganas.png",
-  "pos": "50% 45%"
+  "arte": "EJ-camello-viejo-sahara.png",
+  "pos": "55% 27%"
  },
  {
   "id": "EJ51",
