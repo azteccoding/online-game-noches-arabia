@@ -3,8 +3,8 @@
 # y de atrás se veían las dos cáscaras del perfil juntas, de canto. Este script recorta de la misma hoja la vista de frente (la
 # segunda) y la de atrás (la tercera) y animalPintado.js las muestra cuando la cámara mira al animal de frente o de atrás.
 # No toca lo que deja preparar-animales.py (animal-<id>.webp y su JSON): solo añade
-#   public/arte3d/animal-<id>-frente.webp y animal-<id>-atras.webp   (recorte con transparencia)
-#   src/escena3d/datos/caras-animales.json   {<id>: {frente: {w, h}, atras: {w, h}}} en píxeles de la hoja (la misma escala que el perfil)
+#   public/arte3d/animal-<id>-frente.webp, animal-<id>-atras.webp y animal-<id>-tres.webp   (recorte con transparencia)
+#   src/escena3d/datos/caras-animales.json   {<id>: {frente: {w, h}, atras: {w, h}, tres: {w, h}}} en píxeles de la hoja (la misma escala que el perfil)
 # Uso, desde la raíz del repositorio: python3 -I src/escena3d/herramientas/preparar-caras-animales.py <hoja.png> <id> [<hoja> <id> ...]
 import sys, os, json
 import numpy as np
@@ -42,7 +42,9 @@ for hoja, aid in zip(args[::2], args[1::2]):
         i = grupos.index(g); grupos[i:i + 1] = [[a_, x], [x + 1, b_]]
     if len(grupos) != 4: raise SystemExit(f'{aid}: esperaba 4 vistas separadas y encontré {len(grupos)} {grupos}')
     caras = {}
-    for nombre, (a, b) in (('frente', grupos[1]), ('atras', grupos[2])):
+    # tres: la cuarta vista, de tres cuartos por delante (Jorge, 28 nov: «salen en tres cuartos frontal del mismo lado (izq)»): en
+    # las cuatro hojas mira a la izquierda, como el perfil; animalPintado.js la usa tal cual de un lado y en espejo del otro
+    for nombre, (a, b) in (('frente', grupos[1]), ('atras', grupos[2]), ('tres', grupos[3])):
         mm = m[:, a:b].copy(); filas = np.nonzero(mm.any(axis=1))[0]; y0, y1 = filas[0], filas[-1] + 1; mm = mm[y0:y1]
         hoyos, nh = ndi.label(ndi.binary_fill_holes(mm) & ~mm)
         if nh: mm = mm | np.isin(hoyos, 1 + np.nonzero(ndi.sum(np.ones_like(mm), hoyos, range(1, nh + 1)) < TAPAR.get(aid, 150))[0])
