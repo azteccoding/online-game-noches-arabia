@@ -205,3 +205,6 @@ Punto de partida: el 3D salió del 2D en el commit `379b798` (23 de noviembre de
 | 28 nov | **PRUEBA (se puede quitar)**: el dado pasa siempre por enfrente de donde está la cámara, aunque no caiga ahí. Para quitarlo: git revert 2102ddd. | El 2D no tiene cámara. | 2102ddd |
 | 28 nov | **Animaciones fluidas en PC**: la sombra ya no cambia de tamaño al empezar cada animación (eso trababa un instante) y las pinturas se suben a la tarjeta de video al cargar, no la primera vez que se ven. | El 2D no tiene 3D. | 7b8d946 |
 | 28 nov | **Herido no resta**: estar herido ya no quita 1 en la pelea (Jorge, 12:29 en México). | Herido −1 en la pelea. | b40c0ac |
+| 28 nov | **Kanmakán se disuelve sin carta**: cuando el Ejército de Kanmakán se disuelve ya no sale carta; solo un anuncio rojo para su dueño y gris para los demás (Jorge, 12:45 en México). | Igual que antes: carta. | 036d1ca |
+| 28 nov | **Esclavas abisinias del R3**: las del reto no se venden (solo sirven para lo que dice el reglamento); si las robas, se venden en Bagdad a 30 dinares cada una (Jorge, 12:52 en México). | Se venden en cualquier ciudad a 10. | ae3c75e |
+| 28 nov | **Tormenta de arena (E3)**: mientras dura, se levanta un poco de polvo en Bagdad. | El 2D no tiene 3D. | 18b4cfd |
