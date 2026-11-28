@@ -147,7 +147,9 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
   // Segundos que rueda una fila a la vista. Sumando alzar (0,25) y ordenar (0,35): una fila sola, de 2,6 a 3,0 s; cuando la
   // tirada trae varias filas, cada una rueda algo menos (de 2,2 a 2,6 s) para que el conjunto no se alargue de más.
   const DUR_RODAR = [2.0, 2.4], DUR_RODAR_VARIAS = [1.6, 2.0];
-  const T_HUNDIR = 0.3;      // sobre el mapa: segundos, justo antes de quedar quieto, en los que el dado se va enterrando
+  const T_HUNDIR = 0.3;
+  // Jorge (28 nov, PRUEBA en su propio commit): la tirada sale de enfrente de la cámara y llega rodando a su sitio. false = como antes.
+  const PASA_POR_ENFRENTE = true; const desvio = new THREE.Vector3(); let tDesvio = 0;      // sobre el mapa: segundos, justo antes de quedar quieto, en los que el dado se va enterrando
   let ultima = null, enTanda = 1;
   const T = enMapa?.tiro || null;      // sobre el mapa los dados se dejan caer desde arriba en vez de cruzar la bandeja
 
@@ -262,6 +264,12 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
       });
       rec.fin = Math.min(rec.dur, Math.max(...lote.map((d) => d.tPara)) + 0.05);
     }
+    desvio.set(0, 0, 0); tDesvio = 0;
+    if (PASA_POR_ENFRENTE && enMapa?.frente && rec.cuadros.length > 2) {      // de dónde sale: delante de la cámara (el centro de los dados, ahí)
+      const c = new THREE.Vector3(); for (const d of lote) c.add(d.a); c.divideScalar(lote.length);
+      enMapa.frente(desvio).sub(c);
+      tDesvio = Math.max(0.25, Math.min(0.8, Math.min(...lote.map((d) => d.tPara)) - T_HUNDIR));      // ya en su sitio antes de enterrarse
+    }
     filas.push(fila); cinta = rec; iGolpe = 0; estado = 'alzando'; tFase = 0;
   }
   // Valores a la vista, fila por fila (cada fila de izquierda a derecha), leídos de la cara que mira hacia arriba.
@@ -282,7 +290,7 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
     if (estado === 'alzando') {
       tFase = Math.min(1, tFase + dt / 0.25);
       const s = 1 - (1 - tFase) ** 3;
-      for (const d of actual.lote) { d.malla.position.lerpVectors(d.de, d.a, s); d.malla.quaternion.copy(d.qAFix); d.malla.scale.setScalar(Math.max(0.001, s)); }
+      for (const d of actual.lote) { d.malla.position.lerpVectors(d.de, d.a, s).add(desvio); d.malla.quaternion.copy(d.qAFix); d.malla.scale.setScalar(Math.max(0.001, s)); }
       if (enMapa && actual.fila.rotulo) actual.fila.rotulo.material.opacity = s;
       if (tFase >= 1) { estado = 'rodando'; tFase = 0; sonido?.tocar('dados-lanzar'); }
     } else if (estado === 'rodando') {
@@ -299,6 +307,7 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
           if (d.hundido > 0 && d.hoyo < 0) d.hoyo = enMapa.alHundir(d);
           if (d.hoyo >= 0) enMapa.hoyoCrece(d.hoyo, d);
         }
+        if (tDesvio && tFase < tDesvio) { const w = 1 - tFase / tDesvio; d.malla.position.addScaledVector(desvio, w * w * (3 - 2 * w)); }      // de enfrente de la cámara a su sitio
       });
       while (iGolpe < cinta.golpes.length && cinta.golpes[iGolpe].t <= tFase) { const g = cinta.golpes[iGolpe++]; if (!enMapa?.alGolpe(g)) sonido?.tocar('dados-golpe', g.fuerza, g.variante); }
       if (enMapa && tFase >= cinta.fin) {      // quietos donde cayeron, ya enterrados: no se ordenan ni se mueven más (Jorge, 23 de noviembre)

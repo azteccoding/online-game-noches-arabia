@@ -243,6 +243,13 @@ export function crearDadosMapa({ escena, tablero, camara, fichas, sonido, menosM
     // hondo: fondo que necesita esta tirada (crece con el número de filas); margen: franja de los rótulos, a la izquierda (la cámara la encuadra también)
     alEmpezar({ hondo = R.h, margen: m = 0 } = {}) { R.h = hondo; margen = m; zona = elegirZona(); situar(); },
     vista,
+    // Jorge (28 nov, PRUEBA en su propio commit): el dado pasa siempre por enfrente de la cámara aunque no caiga ahí. Un punto entre la
+    // cámara y lo que mira (a un tercio del camino), en las coordenadas del recinto, de donde sale la tirada.
+    frente(out) {
+      const c = camara(), cam = c.cam, obj = c.ctl.target;
+      v1.copy(cam.position).lerp(obj, 0.35);
+      return raiz.worldToLocal(out.copy(v1));
+    },
     // Un dado toca el suelo (g: golpe grabado en la simulación, con su punto en unidades de la bandeja).
     alGolpe(g) {
       if (g.variante !== 'fieltro') return false;      // dado contra dado: suena como siempre
