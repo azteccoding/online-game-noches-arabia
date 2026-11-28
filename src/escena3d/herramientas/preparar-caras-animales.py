@@ -1,0 +1,62 @@
+# Caras de frente y de atrás de los animales pintados (Jorge, 28 de noviembre de 2026: «tomaste la imagen para el caballo de
+# frente y detrás? … parece un sandwich mal hecho»). El modelo de animalPintado.js se levanta solo de la vista de perfil: de frente
+# y de atrás se veían las dos cáscaras del perfil juntas, de canto. Este script recorta de la misma hoja la vista de frente (la
+# segunda) y la de atrás (la tercera) y animalPintado.js las muestra cuando la cámara mira al animal de frente o de atrás.
+# No toca lo que deja preparar-animales.py (animal-<id>.webp y su JSON): solo añade
+#   public/arte3d/animal-<id>-frente.webp y animal-<id>-atras.webp   (recorte con transparencia)
+#   src/escena3d/datos/caras-animales.json   {<id>: {frente: {w, h}, atras: {w, h}}} en píxeles de la hoja (la misma escala que el perfil)
+# Uso, desde la raíz del repositorio: python3 -I src/escena3d/herramientas/preparar-caras-animales.py <hoja.png> <id> [<hoja> <id> ...]
+import sys, os, json
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+VERDE = {'burro': 14}      # como en preparar-animales.py: el fondo verde grisáceo del burro se parece a su pelo gris
+TAPAR = {'burro': 30}
+MAXH = 700
+ruta = os.path.join(R, 'src', 'escena3d', 'datos', 'caras-animales.json')
+todo = json.load(open(ruta)) if os.path.exists(ruta) else {}
+args = sys.argv[1:]
+for hoja, aid in zip(args[::2], args[1::2]):
+    rgb = np.asarray(Image.open(hoja).convert('RGB')); im = rgb.astype(np.float32); H, W, _ = im.shape
+    borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6].reshape(-1, 3), im[:, -6:].reshape(-1, 3)])
+    dist = np.sqrt(((im - np.median(borde, axis=0)) ** 2).sum(axis=2)); m = dist > 30
+    if aid in VERDE: m |= ((im[..., 1] - (im[..., 0] + im[..., 2]) / 2) < VERDE[aid]) & (dist > 8)
+    m = ndi.binary_opening(m, iterations=1); lab, n = ndi.label(m); tam = ndi.sum(m, lab, range(1, n + 1))
+    m = np.isin(lab, 1 + np.nonzero(tam > 400)[0])
+    col = m.any(axis=0); grupos, x0 = [], None
+    for x in range(W + 1):
+        on = x < W and col[x]
+        if on and x0 is None: x0 = x
+        if not on and x0 is not None: grupos.append([x0, x]); x0 = None
+    g2 = []
+    for g in grupos:
+        if g2 and g[0] - g2[-1][1] < 4: g2[-1][1] = g[1]
+        else: g2.append(g)
+    grupos = [g for g in g2 if g[1] - g[0] > 40]
+    cuenta = m.sum(axis=0)
+    while 1 < len(grupos) < 4:      # dos vistas que se tocan (crin, cola o una cuerda): se parte la más ancha por la columna con menos figura, como en preparar-animales.py
+        g = max(grupos, key=lambda g: g[1] - g[0]); a_, b_ = g; L = b_ - a_
+        x = a_ + int(0.3 * L) + int(np.argmin(cuenta[a_ + int(0.3 * L):b_ - int(0.12 * L)]))
+        i = grupos.index(g); grupos[i:i + 1] = [[a_, x], [x + 1, b_]]
+    if len(grupos) != 4: raise SystemExit(f'{aid}: esperaba 4 vistas separadas y encontré {len(grupos)} {grupos}')
+    caras = {}
+    for nombre, (a, b) in (('frente', grupos[1]), ('atras', grupos[2])):
+        mm = m[:, a:b].copy(); filas = np.nonzero(mm.any(axis=1))[0]; y0, y1 = filas[0], filas[-1] + 1; mm = mm[y0:y1]
+        hoyos, nh = ndi.label(ndi.binary_fill_holes(mm) & ~mm)
+        if nh: mm = mm | np.isin(hoyos, 1 + np.nonzero(ndi.sum(np.ones_like(mm), hoyos, range(1, nh + 1)) < TAPAR.get(aid, 150))[0])
+        cols = np.nonzero(mm.any(axis=0))[0]; xa, xb = cols[0], cols[-1] + 1
+        # que el centro del recorte sea el centro del cuerpo: el ancho se hace simétrico alrededor del centro de las patas
+        bajo = mm[int(0.8 * mm.shape[0]):]; cp = np.nonzero(bajo.any(axis=0))[0]; c = (cp[0] + cp[-1] + 1) / 2 if len(cp) else (xa + xb) / 2
+        mitad = int(np.ceil(max(c - xa, xb - c))); xa2, xb2 = int(round(c - mitad)), int(round(c + mitad))
+        pad_i, pad_d = max(0, -xa2), max(0, xb2 - mm.shape[1])
+        mm = np.pad(mm, ((0, 0), (pad_i, pad_d)))[:, xa2 + pad_i:xb2 + pad_i]
+        pix = np.pad(rgb[y0:y1, a:b], ((0, 0), (pad_i, pad_d), (0, 0)))[:, xa2 + pad_i:xb2 + pad_i]
+        h, w = mm.shape; esc = min(1, MAXH / h)
+        # el borde se ensancha con el color de dentro para que al reducir no se cuele el gris del fondo
+        idx = ndi.distance_transform_edt(~mm, return_distances=False, return_indices=True); pix = pix[idx[0], idx[1]]
+        Image.fromarray(np.dstack([pix, (mm * 255).astype(np.uint8)])).resize((round(w * esc), round(h * esc)), Image.LANCZOS).save(f'{R}/public/arte3d/animal-{aid}-{nombre}.webp', quality=88, method=6)
+        caras[nombre] = dict(w=int(w), h=int(h))
+    todo[aid] = caras; print(aid, caras)
+json.dump(todo, open(ruta, 'w'), indent=1)

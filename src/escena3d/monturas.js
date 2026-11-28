@@ -11,12 +11,13 @@ import hojaMongol from './datos/animal-caballoMongol.json';
 import hojaBurro from './datos/animal-burro.json';
 import hojaSilla from './datos/animal-silla.json';
 import hojaAlforjas from './datos/animal-alforjas.json';
+import CARAS from './datos/caras-animales.json';
 
 // Animales pintados (Jorge, 23 de noviembre): con hoja de vistas, el animal se levanta de su pintura (ver animalPintado.js);
 // sin hoja se usa la talla de abajo. alto: altura total del animal en la hoja (orejas o silla).
 // asiento: altura a la que va sentado el jinete, en fracción de «alto» (el hueco de la silla, no el borrén ni los palos).
 const PINTADO = { caballo: { hoja: hojaCaballo, alto: 1.14, asiento: 0.67 }, camello: { hoja: hojaCamello, alto: 1.2, asiento: 0.85 }, caballoMongol: { hoja: hojaMongol, alto: 0.92, asiento: 0.73 }, burro: { hoja: hojaBurro, alto: 0.86, asiento: 0.7 } };
-if (typeof document !== 'undefined') for (const t in PINTADO) texturaPintada(t);
+if (typeof document !== 'undefined') for (const t in PINTADO) { texturaPintada(t); if (CARAS[t]) for (const l in CARAS[t]) texturaPintada(`${t}-${l}`); }
 
 // Arreos pintados (Jorge, 28 de noviembre de 2026: mandó la hoja de la silla de montar y la de las alforjas). Quien tiene silla y
 // va en caballo lleva la silla puesta; quien tiene alforja y va en camello, las alforjas colgando a los dos lados de la joroba.
@@ -254,7 +255,7 @@ function crearAlfombra() {
 
 function crearAnimalPintado(tipo) {
   const A = ANIMAL[tipo], Pn = PINTADO[tipo], grupo = new THREE.Group(), cuerpo = new THREE.Group(); grupo.add(cuerpo);
-  const M = crearModeloPintado(Pn.hoja, texturaPintada(tipo), { alto: Pn.alto }); cuerpo.add(M.malla);
+  const M = crearModeloPintado(Pn.hoja, texturaPintada(tipo), { alto: Pn.alto, caras: CARAS[tipo], clave: tipo }); cuerpo.add(M.malla);
   const asiento = M.asiento.clone(), cabestro = M.cabestro.clone(); asiento.y = Pn.asiento * Pn.alto;
   const g = A.andar === 'galope', amb = A.andar === 'ambladura', DF = DESFASE[A.andar];
   // patas: [izq.][delantera, trasera] = [cadera, rodilla]
@@ -292,6 +293,8 @@ export function ponerArreo(mont, clave, si) {
     const fuera = R.cuelga ? (rel, y, z) => M.anchoArriba(y + oy, z + oz, arriba) + hueco + rel : (rel, y, z) => Math.max(rel, M.anchoArriba(y + oy, z + oz, arriba) + hueco);
     const A = crearModeloPintado(H, texturaPintada(clave === 'alforja' ? 'alforjas' : clave), { alto, centroX: R.apoyo[0], fuera });
     A.malla.position.set(0, oy, oz); mont.cabalga.add(A.malla); mont.arreos[clave] = A;
+    // con la cara de frente o de atrás a la vista, el arreo (que solo tiene perfil) se aparta: la pintura de esa vista ya lo trae
+    A.malla.visible = M.cara === 0; M.alCambiarCara((c) => { A.malla.visible = c === 0; });
   }
   // con silla, el jinete va sentado en ella (un poco hundido en el asiento)
   if (clave === 'silla') {

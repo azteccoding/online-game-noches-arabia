@@ -12,7 +12,11 @@ const paso = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 // centroX: columna de la hoja que queda en z = 0 (por omisión, la del asiento)
 // fuera(rel, y, z): para un arreo puesto encima de otro modelo (la silla en el caballo, las alforjas en el camello), cuánto sale
 // cada punto de cada cáscara (x, en valor absoluto) en lugar de su relieve: así el arreo queda por fuera del animal y no se mete en él.
-export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, material = {}, fuera = null } = {}) {
+// caras + clave (animales, Jorge 28 nov: «parece un sandwich mal hecho»): las vistas de frente y de atrás de la hoja
+// (preparar-caras-animales.py). El modelo solo lleva la pintura del perfil, y de frente o de atrás se veían sus dos cáscaras de
+// canto; con la cámara de frente (o de atrás) se ve la pintura de esa vista, de pie a la altura de las patas delanteras (o de
+// las traseras), y el modelo se aparta (sigue echando su sombra).
+export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, material = {}, fuera = null, caras = null, clave = null } = {}) {
   const { tw, th, paso: P, gx, gy } = datos, k = alto / th, cx = centroX ?? (datos.asiento ? datos.asiento[0] : tw / 2);
   const zg = b64(datos.z), bits = b64(datos.cubre), cubre = (i, j) => { const n = j * (gx - 1) + i; return (bits[n >> 3] >> (7 - (n & 7))) & 1; };
   // Jorge (24 de noviembre: «el camello tiene 8 patas»): si el perfil pinta las cuatro patas, cada una va en una sola cáscara
@@ -43,6 +47,29 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
   geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.boundingSphere.radius *= 1.2;
   const mat = new THREE.MeshStandardMaterial({ map: textura, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, metalness: 0, envMapIntensity: 0.5, ...material });
   const malla = new THREE.Mesh(geo, mat); malla.castShadow = true; malla.receiveShadow = true;
+  // --- caras de frente y de atrás
+  const tarjetas = [], avisos = []; let cara = 0;
+  if (caras && clave) for (const [lado, sentido] of [['frente', 1], ['atras', -1]]) {
+    const c = caras[lado]; if (!c) continue;
+    const w = c.w * k, h = c.h * k, g2 = new THREE.PlaneGeometry(w, h); g2.translate(0, h / 2, 0);
+    const m2 = new THREE.MeshStandardMaterial({ map: texturaPintada(`${clave}-${lado}`), alphaTest: 0.5, roughness: 0.8, metalness: 0, envMapIntensity: 0.5, ...material });
+    const t = new THREE.Mesh(g2, m2), px = datos.panza != null ? (sentido > 0 ? datos.del_[0] : datos.tra[0]) : cx - sentido * tw * 0.25;
+    t.position.z = (cx - px) * k; if (sentido < 0) t.rotation.y = Math.PI;
+    t.visible = false; t.castShadow = false; t.receiveShadow = true; malla.add(t); tarjetas.push({ t, sentido, g2, m2 });
+  }
+  if (tarjetas.length) {
+    // de frente hasta ±29° (y se queda hasta ±35°, para que no titile en el límite); desde muy arriba (más de 57°) siempre el modelo
+    const ojo = new THREE.Vector3();
+    malla.onBeforeRender = (r, escena, camara) => {
+      ojo.setFromMatrixPosition(camara.matrixWorld); malla.worldToLocal(ojo);
+      const a = Math.abs(Math.atan2(ojo.x, ojo.z)), elev = Math.atan2(ojo.y - 0.5 * alto, Math.hypot(ojo.x, ojo.z)), lim = cara ? 0.61 : 0.5;
+      const quiere = elev > 1 ? 0 : a < lim ? 1 : a > Math.PI - lim ? -1 : 0;
+      if (quiere === cara) return;
+      cara = quiere; for (const o of tarjetas) o.t.visible = o.sentido === cara;
+      mat.colorWrite = mat.depthWrite = cara === 0;
+      for (const f of avisos) f(cara);
+    };
+  }
   const P3 = geo.attributes.position, vivos = [];
   for (let v = 0; v < info.length / 4; v++) if (info[v * 4 + 2] > 0.001) vivos.push(v);
   const pivote = (p) => [(th - p[1]) * k, (cx - p[0]) * k];      // [y, z] en el mundo
@@ -72,7 +99,8 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
     return (m / 255) * datos.zmax * k;
   }
   return { malla, anchoArriba, material: mat, geo, moverPatas, k, asiento: datos.asiento ? enMundo(datos.asiento) : null, cabestro: datos.cabestro ? enMundo(datos.cabestro) : null, punto: enMundo,
-    largo: tw * k, destruir() { geo.dispose(); mat.dispose(); } };
+    largo: tw * k, get cara() { return cara; }, alCambiarCara(f) { avisos.push(f); },
+    destruir() { geo.dispose(); mat.dispose(); for (const o of tarjetas) { o.g2.dispose(); o.m2.dispose(); } } };
 }
 
 // Texturas: una por modelo, compartida por todas sus copias; empiezan a cargarse al importar este módulo.
