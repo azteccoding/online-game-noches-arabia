@@ -7,7 +7,30 @@
 //    Si no te alcanza para el amarre, también se va y desaparece. Nadie más puede tomar un esclavo amarrado.
 //  - En combate, el de pelea sigue la regla 11.3 del reglamento extendido (pelea.js: esclavosArmados).
 //  - No se venden al mercado; un ladrón que te gana se los lleva con lo demás (11.3: «el ladrón los captura»).
-import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga } from './base.js';
+import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS } from './base.js';
+
+// Esclavas abisinias (Jorge, 28 de noviembre), al empezar el turno de su ama o amo: por cada una paga 2 dinares y gana una «noche de
+// placer» (+1 noche). Si no le alcanza para alguna, esa huye y queda a la venta en el bazar de la ciudad donde está: se anuncia
+// (alerta roja para su amo, gris para los demás).
+export function esclavasInicioTurno(data, e, pid) {
+  const j = e.jugadores[pid]; if (!j?.mano) return;
+  const suyas = j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclava'); if (!suyas.length) return;
+  let pagadas = 0, huyen = 0;
+  for (const c of suyas) {
+    if (j.dinares >= ESCLAVAS.paga) { j.dinares -= ESCLAVAS.paga; j.noches += ESCLAVAS.noches; pagadas++; continue; }
+    quitarCarta(j, c.uid); huyen++; const ciudad = j.ciudad;
+    (e.esclavasHuidas ||= {})[ciudad] = (e.esclavasHuidas[ciudad] || 0) + 1;
+  }
+  if (pagadas) log(e, `${j.nombre} paga ${ESCLAVAS.paga * pagadas} dinares a ${pagadas === 1 ? 'su esclava abisinia' : `sus ${pagadas} esclavas abisinias`} y gana ${pagadas === 1 ? 'una noche de placer' : `${pagadas} noches de placer`}.`, { pid });
+  if (huyen) {
+    const una = huyen === 1, donde = `en el bazar de ${j.ciudad}`;
+    log(e, `A ${j.nombre} no le alcanzan los ${ESCLAVAS.paga} dinares de su paga: ${una ? 'una esclava abisinia huye y queda' : `${huyen} esclavas abisinias huyen y quedan`} a la venta ${donde}.`, { pid, aviso: true });
+    if (!j.npc) alertaRoja(e, pid, `No te alcanzó para su paga: ${una ? 'tu esclava abisinia huyó y quedó' : `${huyen} de tus esclavas abisinias huyeron y quedaron`} a la venta ${donde}.`);
+    const para = Object.values(e.jugadores).filter((x) => x.id !== pid && !x.npc && x.pj).map((x) => x.id);
+    if (para.length) { (e.anuncios ||= []).push({ id: ++e.seq, t: e.ahora, para, texto: `${una ? 'Una esclava abisinia' : `${huyen} esclavas abisinias`} de ${j.nombre} ${una ? 'huyó: está' : 'huyeron: están'} a la venta ${donde}.`, tono: 'gris' }); if (e.anuncios.length > 30) e.anuncios.splice(0, e.anuncios.length - 30); }
+    if (cargaExcedida(j, e)) info(e, pid, 'Vas sobrecargado', sobrecarga(j, e));
+  }
+}
 
 const SIN_MERCADO = ['Jorasán'];
 const nombreDe = (c) => ITEMS[c.ref].nombre.toLowerCase();

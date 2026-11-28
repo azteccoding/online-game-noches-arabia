@@ -25,6 +25,9 @@ const ESC_ESPERA = 0.8, ESC_MONTADO = 1.2, ESC_CABESTRO = 0.95;      // tamaño 
 const ESC_LADO = 0.5, ESC_ATRAS = 0.3, T_ESCLAVO = 0.4, CARG_LADO = 0.95, CARG_ATRAS = 0.52;
 const PELEADOR = { k: 'esclavo', con: 'conEsclavo', pend: 'esclavoPend', id: 'EP', que: 'esclavo peleador' };
 const CARGADOR = { k: 'cargador', con: 'conCargador', pend: 'cargadorPend', id: 'EC', que: 'esclavo cargador' };
+// Esclavas abisinias (Jorge, 28 de noviembre): cada esclava que lleva su amo es un monito (la 1, EA1, o la 2, EA2, según le tocó al
+// comprarla). No pelean. En la ciudad van del otro costado del amo que los esclavos, en fila hacia atrás; de viaje, detrás de todos.
+const ESCLAVAS_F = [0, 1, 2, 3].map((i) => ({ k: 'esclava' + i, con: 'conEsclava' + i, pend: 'esclava' + i + 'Pend', id: 'EA1', que: 'esclava abisinia', n: i }));
 
 // personajes: { id: { id, nombre, arma, … } } · recursos.figuras: { id: { atlas: URL, datos } } · flota: la de crearFlota (o null)
 // Velocidad de giro del monito propio, en radianes por segundo: la vuelta entera al tocarlo (unos 2 segundos) y las vueltas con el acercamiento máximo (una cada 3 segundos)
@@ -74,7 +77,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     fichas.push(f); return f;
   }
   function quitar(f) {
-    f.fuera = true; if (f.viaje) terminarViaje(f, false); ponerTransporte(f, null); soltarLaud(f); quitarEsclavo(f); quitarEsclavo(f, CARGADOR);
+    f.fuera = true; if (f.viaje) terminarViaje(f, false); ponerTransporte(f, null); soltarLaud(f); quitarEsclavo(f); quitarEsclavo(f, CARGADOR); for (const A of ESCLAVAS_F) quitarEsclavo(f, A);
     const o = f.ciudad ? tablero.ciudades.get(f.ciudad).ocupantes : null; if (o) { const q = o.indexOf(f.ranura); if (q >= 0) o.splice(q, 1); }
     escena.remove(f.nodo); f.fig?.destruir(); for (const m of [f.sombra, f.aro, f.onda, f.blanco]) m.material.dispose();
     blancos.splice(blancos.indexOf(f.blanco), 1); fichas.splice(fichas.indexOf(f), 1); fichas.forEach((x, i) => { x.indice = i; });
@@ -147,18 +150,20 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
   // A: cuál de los dos acompañantes (PELEADOR, que es lo que se entiende si no se dice, o CARGADOR). Cada uno va en su campo de la
   // ficha (f.esclavo y f.cargador) y no sabe del otro más que para no encimarse.
   function ponerEsclavo(f, v, A = PELEADOR) {
-    v = !!v && !!recursos.figuras[A.id];
+    const idF = typeof v === 'string' && v ? v : A.id;      // las esclavas dicen cuál figura son (EA1 o EA2)
     if (f.viaje && !f.fuera) { f[A.pend] = v; return; }
+    v = !!v && !!recursos.figuras[idF];
     f[A.con] = v; cambios = true;
     if (!v) { if (f[A.k]) f[A.k].sale = true; return; }
+    if (f[A.k] && f[A.k].idF !== idF) quitarEsclavo(f, A);      // cambió de figura: se rehace
     if (f[A.k]) { f[A.k].sale = false; return; }
     const nodo = new THREE.Group(), cuerpo = new THREE.Group(); nodo.add(cuerpo); nodo.visible = false; escena.add(nodo);
     const sombra = new THREE.Mesh(gPlano, new THREE.MeshBasicMaterial({ map: tex.sombra, transparent: true, opacity: 0.85, depthWrite: false })); sombra.position.y = 0.011; sombra.renderOrder = 7; nodo.add(sombra);
-    const E = f[A.k] = { nodo, cuerpo, sombra, fig: null, armas: {}, giro: 0, fase: 0, andar: 0, pres: 0, sale: false, nuevo: true, enPelea: false, polvo: false,
+    const E = f[A.k] = { idF, nodo, cuerpo, sombra, fig: null, armas: {}, giro: 0, fase: 0, andar: 0, pres: 0, sale: false, nuevo: true, enPelea: false, polvo: false,
       get brazo() { return this.fig?.brazo; }, get mano() { return this.fig?.mano; } };
-    E.lista = texturaDe(A.id).then((t) => {
+    E.lista = texturaDe(idF).then((t) => {
       if (f[A.k] !== E) return;
-      E.fig = crearFigura(recursos.figuras[A.id].datos, t, { alto: altoDe(A.id) }); E.fig.grupo.position.y = Y_PIE; cuerpo.add(E.fig.grupo); cambios = true;
+      E.fig = crearFigura(recursos.figuras[idF].datos, t, { alto: altoDe(idF) }); E.fig.grupo.position.y = Y_PIE; cuerpo.add(E.fig.grupo); cambios = true;
     }).catch((e) => console.warn(`[3D] ${A.que}:`, e?.message || e));
   }
   function quitarEsclavo(f, A = PELEADOR) {
@@ -171,6 +176,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     const v = f.viaje, n = f.nodo.position, o = sitio; o.y = null; o.montar = 0; o.cab = 0; o.lad = 0;
     // el cargador: si va solo toma el sitio que tendría el peleador; si van los dos, se lo deja y toma el siguiente
     const carga = A === CARGADOR, conPeleador = carga && !!f.esclavo && !f.esclavo.sale;
+    if (A.n !== undefined) return sitioEsclava(f, s, A.n, v, n);
     if (!v) {      // en la ciudad: un paso detrás de su amo y hacia fuera (el animal, si hay, queda más afuera); el cargador, igual, o más afuera y atrás si ahí está el peleador
       const c = tablero.ciudades.get(f.ciudad), r = c.ranuras[f.ranura], lado = Math.sign(r.x) || 1;
       o.x = c.pos.x + (r.x + lado * (conPeleador ? CARG_LADO : ESC_LADO)) * s; o.z = c.pos.z + (r.z - (conPeleador ? CARG_ATRAS : ESC_ATRAS)) * s; o.giro = 0; o.ritmo = 5; return o;
@@ -193,6 +199,29 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
       o.x = n.x - sn * atras * s + cs * alLado * s; o.z = n.z - cs * atras * s - sn * alLado * s; o.ritmo = v.cabestro ? 5.5 : 6.5; return o;
     }
     o.x = n.x - sn * 0.46 * s + cs * 0.4 * s * lado; o.z = n.z - cs * 0.46 * s - sn * 0.4 * s * lado; o.ritmo = 6.5; return o;
+  }
+  // Las esclavas: en la ciudad, del otro costado del amo, una tras otra en diagonal hacia atrás; de viaje, en fila detrás de él
+  // (detrás también de los esclavos y del animal que va del cabestro); en la alfombra y en el dhow, más atrás en cubierta.
+  function sitioEsclava(f, s, i, v, n) {
+    const o = sitio;
+    if (!v) {
+      const c = tablero.ciudades.get(f.ciudad), r = c.ranuras[f.ranura], lado = Math.sign(r.x) || 1;
+      o.x = c.pos.x + (r.x - lado * (0.42 + 0.3 * i)) * s; o.z = c.pos.z + (r.z - 0.22 - 0.3 * i) * s; o.giro = 0; o.ritmo = 5; return o;
+    }
+    const sn = Math.sin(f.giro), cs = Math.cos(f.giro), tr = v.tramos[v.i];
+    o.giro = f.giro;
+    if (tr?.tipo === 'vuelo' && (f.mont > 0.02 || tr.fase === 'despegar' || tr.fase === 'volar' || tr.fase === 'descender')) {
+      const k = 0.36 + 0.3 * (i + 1);
+      o.x = n.x - sn * k * s; o.z = n.z - cs * k * s; o.y = n.y + f.cuerpo.position.y; o.ritmo = 30; o.montar = f.mont; o.cab = f.cuerpo.rotation.x; o.lad = f.cuerpo.rotation.z; return o;
+    }
+    if (tr?.tipo === 'barco' && tr.fase !== 'esperar') {
+      const k = -0.84 - 0.36 * i;
+      o.x = n.x + sn * k * s; o.z = n.z + cs * k * s; o.y = n.y + f.cuerpo.position.y; o.ritmo = 16;
+      if (v.enBarco) { const b = tr.barco.modelo.grupo.rotation; o.cab = b.x; o.lad = b.z; }
+      return o;
+    }
+    const atras = (v.cabestro ? 1.4 : 0.95) + 0.42 * i, alLado = (i % 2 ? -0.18 : 0.18) * (v.lado0 || 1);
+    o.x = n.x - sn * atras * s + cs * alLado * s; o.z = n.z - cs * atras * s - sn * alLado * s; o.ritmo = 6; return o;
   }
   function situarEsclavo(f, t, s, dt, A = PELEADOR) {
     const E = f[A.k], g = E.nodo; if (!E.fig) return;
@@ -248,6 +277,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (j.transporte !== undefined) ponerTransporte(f, j.transporte);
     if (j.esclavo !== undefined) ponerEsclavo(f, j.esclavo);
     if (j.cargador !== undefined) ponerEsclavo(f, j.cargador, CARGADOR);
+    if (j.esclavas !== undefined) { const l = String(j.esclavas || '').split(',').filter(Boolean); ESCLAVAS_F.forEach((A, i) => ponerEsclavo(f, l[i] ? 'EA' + l[i] : false, A)); }      // esclavas: '1,2' = la 1 y la 2
     if (j.ciudad && (nuevo || (j.ciudad !== f.ciudad && !f.viaje))) colocar(f, j.ciudad);
     cambios = true; return p;
   }
@@ -320,6 +350,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (f.transportePend !== undefined) { const t = f.transportePend; delete f.transportePend; if (!f.fuera) ponerTransporte(f, t); }
     if (f.esclavoPend !== undefined) { const e = f.esclavoPend; delete f.esclavoPend; if (!f.fuera) ponerEsclavo(f, e); }
     if (f.cargadorPend !== undefined) { const e = f.cargadorPend; delete f.cargadorPend; if (!f.fuera) ponerEsclavo(f, e, CARGADOR); }
+    for (const A of ESCLAVAS_F) if (f[A.pend] !== undefined) { const e = f[A.pend]; delete f[A.pend]; if (!f.fuera) ponerEsclavo(f, e, A); }
     if (avisar) { sonido?.tocar('ficha-llegada', 0.9); v.alLlegar?.(f, v.destino); }
   }
 
@@ -514,6 +545,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
         if (M && !esAlf) situarAnimal(f, t, s, dt);
         if (f.esclavo) situarEsclavo(f, t, s, dt);
         if (f.cargador) situarEsclavo(f, t, s, dt, CARGADOR);      // el cargador no pelea: se queda en su sitio
+        for (const A of ESCLAVAS_F) if (f[A.k]) situarEsclavo(f, t, s, dt, A);      // las esclavas tampoco
         continue;
       }
       let alto = 0, cabeceo = 0, ladeo = 0, estY = 1, estX = 1;
@@ -547,6 +579,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
       f.cuerpo.scale.set(estX * s, estY * s, estX * s);
       if (f.esclavo) situarEsclavo(f, t, s, dt);
       if (f.cargador) situarEsclavo(f, t, s, dt, CARGADOR);
+      for (const A of ESCLAVAS_F) if (f[A.k]) situarEsclavo(f, t, s, dt, A);
       f.sombra.visible = !f.viaje?.enBarco; f.sombra.scale.setScalar(0.8 * s * (1 - Math.min(0.45, alto * 0.7)));
       f.sombra.material.opacity = 0.85 * (1 - Math.min(0.5, alto * 0.9));
       f.aro.visible = f.nivel > 0.01 && !f.viaje?.enBarco; f.aro.material.opacity = f.nivel * (0.85 + 0.15 * Math.sin(t * 3.2)); f.aro.rotation.y = -t * 0.8; f.aro.scale.setScalar((1.0 + 0.12 * f.nivel) * s);

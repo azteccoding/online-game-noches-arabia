@@ -95,7 +95,7 @@ export const ITEMS = {
   esclavoCarga: { nombre: 'Esclavo de carga', texto: 'Se compra en Estambul o El Cairo por 15 dinares. No pesa y carga 7 objetos más. En las caravanas no paga pasaje. Su paga es 1 dinar por turno: si no te alcanza, se va y desaparece, pero te deja tus cosas (puedes quedar sobrecargado). Puedes dejarlo en una ciudad, donde cualquiera lo toma gratis y desde entonces le paga él, o amarrarlo con el Lazo de camellero en el bazar (5 dinares por turno; lo recuperas gratis). No se vende al bazar; un ladrón que te gane se lo lleva.' },
   esclavoPelea: { nombre: 'Esclavo de pelea y carga', texto: 'Se compra en Estambul o El Cairo por 30 dinares. Pelea y carga: no pesa y carga 7 objetos más. Su paga es 3 dinares por turno: si no te alcanza, se va y desaparece, pero te deja tus cosas (puedes quedar sobrecargado). En combate (11.3) pelea con destreza si tiene un arma para él (una tuya de más): con tu arma y tu destreza, +3 por cada esclavo armado; si tú no tienes destreza, peleas como categoría D gracias a él y +2 por cada esclavo armado más. También te defiende si te roban. Si pierdes una pelea a muerte (o un duelo estando herido) mientras él pelea por ti, lo matan a él y tú sigues vivo. En las caravanas paga su pasaje (la tarifa del tramo). Puedes dejarlo en una ciudad, donde cualquiera lo toma gratis y desde entonces le paga él, o amarrarlo con el Lazo de camellero en el bazar (5 dinares por turno; lo recuperas gratis). No se vende al bazar; un ladrón que te gane se lo lleva.' },
   esclavoSamarra: { nombre: 'Esclavo para Samarra', texto: 'Del reto R67, que se contrata en Basra con tu acción principal: lo compras en Basra a 15 dinares y lo llevas a Bagdad (de ahí sale a construir Samarra). No pesa: camina. No produce noches ni cobra mantenimiento. Si no lo entregas a tiempo, lo pierdes.' },
-  esclava: { nombre: 'Esclavas abisinias', texto: 'Dan +5 noches por turno; mantenimiento 1 dinar por turno.' },
+  esclava: { nombre: 'Esclava abisinia', texto: 'Se compra en Yemen, El Cairo o Basra por 15 dinares; solo hay 4 en todo el juego. Le cuesta a su amo 2 dinares por turno y le hace ganar una «noche de placer» (+1 noche) cada turno. No pesa y carga 1 objeto tuyo. No pelea. Se vende solo en Yemen, El Cairo o Basra.' },
   papiro: { nombre: 'Papiro', texto: 'Gana 2 dinares de valor por ronda. La biblioteca de Bagdad lo compra a la mitad de su valor actual.' },
   pergaminoSellado: { nombre: 'Pergamino sellado', texto: 'Carga de R30: entrégalo en Bagdad.' },
   cartaUrgente: { nombre: 'Carta urgente', texto: 'Debe entregarse en la ciudad indicada antes de que venza el plazo.' },
@@ -309,8 +309,24 @@ export function gastarVeloSiAlfombra(e, j, card, letra) {
 // El Cairo. No pesan y cada uno carga 7 objetos más. Ver esclavos.js.
 export const ESCLAVOS = { ciudades: ['Estambul', 'El Cairo'], tipos: { esclavoCarga: { precio: 15, paga: 1 }, esclavoPelea: { precio: 30, paga: 3 } }, carga: 7, amarre: 5 };
 export const esEsclavo = (c) => c?.tipo === 'item' && !!ESCLAVOS.tipos[c.ref];
+// Esclavas abisinias (Jorge, 28 de noviembre, solo en el 3D): se compran en Yemen, El Cairo o Basra a 15 (la figura, 1 o 2, al azar);
+// solo hay 4 en todo el juego. Cada turno su amo paga 2 por cada una y gana una «noche de placer» (+1 noche). No pesan, cargan 1
+// objeto y no pelean. Se venden solo en esas tres ciudades: quien vende cobra 15 menos el impuesto y el bazar la vuelve a vender a 15.
+// Si al empezar su turno el amo no tiene los 2 dinares de una, esa huye y queda a la venta en el bazar de la ciudad donde está (se anuncia).
+// Las dos del reto R3 salen de las mismas 4, con todas sus consecuencias (extra.r3): su dueño no las vende y al terminar el reto
+// vuelven al bazar. e.esclavasBazar: las que están a la venta en Yemen, El Cairo y Basra; e.esclavasHuidas: { ciudad: cuántas }.
+export const ESCLAVAS = { ciudades: ['Yemen', 'El Cairo', 'Basra'], precio: 15, paga: 2, noches: 1, carga: 1, total: 4 };
+export const nEsclavas = (j) => (j?.mano || []).filter((c) => c.tipo === 'item' && c.ref === 'esclava').length;
+export const esclavasEnBazar = (e) => e.esclavasBazar ?? ESCLAVAS.total;
+export const esclavasEn = (e, ciudad) => (ESCLAVAS.ciudades.includes(ciudad) ? esclavasEnBazar(e) : 0) + (e.esclavasHuidas?.[ciudad] || 0);
+export function sacarEsclava(e, ciudad) {      // la que se compra: primero la que huyó a esa ciudad, si hay
+  if (e.esclavasHuidas?.[ciudad] > 0) { e.esclavasHuidas[ciudad]--; return true; }
+  if (ESCLAVAS.ciudades.includes(ciudad) && esclavasEnBazar(e) > 0) { e.esclavasBazar = esclavasEnBazar(e) - 1; return true; }
+  return false;
+}
+export const devolverEsclava = (e) => { e.esclavasBazar = esclavasEnBazar(e) + 1; };
 export const nEsclavos = (j, ref = null) => j.mano.filter((c) => esEsclavo(c) && (!ref || c.ref === ref)).length;
-export const limiteCarga = (e, j) => (j.npc ? (e?.opciones?.dificultad === 'dificil' ? Infinity : LIMITE_NPC) : LIMITE_OBJETOS + (tieneItem(j, 'alforja') ? ALFORJA.guarda : 0) + ESCLAVOS.carga * nEsclavos(j));   // con alforja, 9 (Jorge, 19 de noviembre)
+export const limiteCarga = (e, j) => (j.npc ? (e?.opciones?.dificultad === 'dificil' ? Infinity : LIMITE_NPC) : LIMITE_OBJETOS + (tieneItem(j, 'alforja') ? ALFORJA.guarda : 0) + ESCLAVOS.carga * nEsclavos(j) + ESCLAVAS.carga * nEsclavas(j));   // con alforja, 9 (Jorge, 19 de noviembre)
 // Jorge (10 de noviembre): cuentan los objetos del mazo y además el alfanje, la cimitarra y cada botella de vino. No cuentan animales,
 // mapas y papeles amate, arco, jambiya, flechas, dados, Firmán, Kanmakán ni premios de retos.
 // Jorge (11 de noviembre): la alfombra mágica también cuenta como objeto (pesa), aunque no carga nada: no es animal de carga.

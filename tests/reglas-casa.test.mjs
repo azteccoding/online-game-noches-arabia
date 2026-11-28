@@ -6288,16 +6288,34 @@ console.log('Sherezada: los dados antes que la muerte OK');
   console.log('escudo con dos números, cortina en robos y trivia del segundo viaje OK');
 }
 
-// Jorge (28 nov, 12:52 en México): las esclavas abisinias del R3 no se venden (solo sirven para el reto); las robadas se venden en
-// Bagdad a 30 dinares cada una.
+// Esclavas abisinias (Jorge, 28 nov, 13:13 y 13:15 en México): solo 4 en el juego; se compran y se venden en Yemen, El Cairo y Basra a 15
+// (quien vende cobra 15 menos el impuesto y vuelve a la venta); 2 dinares y una noche de placer por turno; sin dinero, huyen y quedan a la
+// venta en la ciudad donde está su amo; cargan 1 objeto; las del R3 salen de las 4, su dueño no las vende y al acabar el reto vuelven.
 {
   const g = partida(['4', '7']); g.act(g.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(g.iniciar().ok);
-  const e = g.e, [a, b] = g.ids, A = e.jugadores[a];
-  A.ciudad = 'Bagdad'; turnoDe(e, a, 'Bagdad'); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
-  const mia = darItem(e, A, 'esclava', { de: a }), robada = darItem(e, A, 'esclava', { de: b });
-  assert.ok(!g.act(a, { t: 'vender', uid: mia.uid }).ok, 'la del reto no se vende');
-  const antes = A.dinares; assert.ok(g.act(a, { t: 'vender', uid: robada.uid }).ok); assert.equal(A.dinares, antes + 30, 'la robada: 30 en Bagdad');
-  const otra = darItem(e, A, 'esclava', { de: b }); A.ciudad = 'Damasco'; e.turno.vendio = null; e.turno.ventas = null;
-  assert.ok(!g.act(a, { t: 'vender', uid: otra.uid }).ok, 'fuera de Bagdad no se vende');
-  console.log('esclavas abisinias del R3 OK');
+  const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+  // se compra y se vende mientras juegan los demás: el turno es del otro
+  const listo = (pid, ciudad) => { const o = pid === a ? b : a; e.jugadores[pid].ciudad = ciudad; turnoDe(e, o, e.jugadores[o].ciudad); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; };
+  listo(a, 'Damasco'); A.dinares = 100;
+  assert.ok(!g.act(a, { t: 'comprar', ref: 'esclava' }).ok, 'en Damasco no se venden');
+  listo(a, 'Basra'); const lim0 = BASE.limiteCarga(e, A);
+  { const r = g.act(a, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); } assert.equal(A.dinares, 85); assert.equal(BASE.esclavasEnBazar(e), 3);
+  const c = A.mano.find((x) => x.ref === 'esclava'); assert.ok([1, 2].includes(c.extra.fig), 'figura al azar');
+  assert.equal(BASE.limiteCarga(e, A), lim0 + 1, 'carga 1 objeto');
+  for (let k = 0; k < 3; k++) { listo(a, 'Basra'); const r = g.act(a, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); }
+  listo(a, 'Basra'); assert.ok(!g.act(a, { t: 'comprar', ref: 'esclava' }).ok, 'solo hay 4');
+  // paga y noche de placer; sin dinero, huyen a la ciudad donde está
+  const { esclavasInicioTurno } = await import('../shared/esclavos.js');
+  A.ciudad = 'Damasco'; A.dinares = 5; const n0 = A.noches; esclavasInicioTurno(data, e, a);
+  assert.equal(A.dinares, 1); assert.equal(A.noches, n0 + 2, 'dos pagadas: dos noches de placer');
+  assert.equal(A.mano.filter((x) => x.ref === 'esclava').length, 2, 'las otras dos huyen'); assert.equal(e.esclavasHuidas.Damasco, 2);
+  assert.ok((e.anuncios || []).some((x) => x.tono === 'rojo' && x.para.includes(a) && /huyeron/.test(x.texto)), 'se anuncia');
+  listo(b, 'Damasco'); B.dinares = 50; { const r = g.act(b, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); } assert.equal(e.esclavasHuidas.Damasco, 1);
+  // venta: solo en las tres ciudades, 15 menos el impuesto, y vuelve a la venta
+  const mio = (ciudad) => { A.ciudad = ciudad; turnoDe(e, a, ciudad); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; };      // se vende en tu turno
+  mio('Damasco'); const v1 = A.mano.find((x) => x.ref === 'esclava');
+  assert.ok(!g.act(a, { t: 'vender', uid: v1.uid }).ok, 'fuera de Yemen, El Cairo y Basra no se vende');
+  mio('Yemen'); A.dinares = 0; const antes = BASE.esclavasEnBazar(e); { const r = g.act(a, { t: 'vender', uid: v1.uid }); assert.ok(r.ok, r.error); }
+  assert.ok(A.dinares > 0 && A.dinares <= 15, '15 menos el impuesto'); assert.equal(BASE.esclavasEnBazar(e), antes + 1);
+  console.log('esclavas abisinias OK');
 }

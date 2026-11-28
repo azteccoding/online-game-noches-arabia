@@ -51,6 +51,8 @@ export function vista3d(data, e) {
     jugadores[id] = { arma: armaVisible(j), armaPelea: deAtaque[0] || '', arco: u.includes('arco'),
       esclavo, esclavoArma: esclavo && deAtaque.includes('alfanje') ? 'alfanje' : '',   // 11.3 (Jorge, 28 de noviembre): el esclavo lleva alfanje o nada
       cargador: nEsclavos(j, 'esclavoCarga') > 0,
+      // esclavas abisinias (Jorge, 28 de noviembre): cuál monito acompaña a cada una ('1,2' = la 1 y la 2); no pelean
+      esclavas: j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclava').map((c) => c.extra?.fig === 2 ? 2 : 1).join(','),
       escudo: !!tieneObj(j, 'OB04'),      // el escudo de cuero va a la vista (Jorge, 12 de noviembre: lo ven su dueño y los demás)
       transporte: ANIMALES.find((r) => tieneItem(j, r)) || null, viaje: viajes[id] || null,
       // la última vez que tocó el laúd (solo Jamil); callado: esa vez lo callaron en la votación «Que se calle Jamil» (deja de tocar ya)

@@ -4,7 +4,7 @@ import { huidaCuentaViaje } from './base.js';
 import {
   ok, err, rnd, dado, dados, suma, par, log, nombre, ciudadDe, objDe, activos, humanosVivos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, pagar, patrimonio,
   publicarCarta, cartaDatos, robar, eliminar, TESOROS, HOOK, esLibro, valorLibro, mostrarDados, consumirObj, info, pedir, registrar, CONT, ofrecerObjetos, devolverObjeto, recortarMano, robarBotin, ITEMS, puedePrincipal, tarifa,
-itemDatos, soloJambiya, MSJ_SOLO_JAMBIYA, puedeEntrenarArma, tieneDestrezaGeneral, darDestreza, ALFOMBRAS, alfombrasEn, moverAlfombras, tieneCarga, limiteCarga, nCarga, viajePorMar, HERIDO_BARCO, deudasDe, deudaDe, contraerDeuda, pagarDeuda, enPartida, devolverPrincipal, alertaRoja } from './base.js';
+itemDatos, soloJambiya, MSJ_SOLO_JAMBIYA, puedeEntrenarArma, tieneDestrezaGeneral, darDestreza, ALFOMBRAS, alfombrasEn, moverAlfombras, tieneCarga, limiteCarga, nCarga, viajePorMar, HERIDO_BARCO, deudasDe, deudaDe, contraerDeuda, pagarDeuda, enPartida, devolverPrincipal, alertaRoja, esclavasEnBazar, devolverEsclava } from './base.js';
 import { peleaNPC, perfil, armasUsables, peleaRayhan } from './pelea.js';
 
 const m1 = (data, id) => data.retos.retos.find((r) => r.id === id);
@@ -313,7 +313,7 @@ const FALLO = {
   R30: (data, e, pid) => { pagar(data, e, pid, 10); }, R39: (data, e, pid) => { pagar(data, e, pid, 10); },
   R3: (data, e, pid, m) => {
     const j = e.jugadores[pid];
-    for (let i = 0; i < 2; i++) quitarPrimero(j, 'item', 'esclava');
+    devolverEsclavasR3(e, j);
     quitarPrimero(j, 'item', 'mapa');
     pagar(data, e, pid, 30); log(e, `${j.nombre} devuelve el mapa y las esclavas y paga 30 dinares a la ciudad.`, { pid });
   },
@@ -371,12 +371,14 @@ function entregar(data, e, pid, m) {
   cerrarReto(data, e, pid, m.id, true);
   if (m.id === 'R24') abrirRayhan(data, e, pid);
 }
+// Al terminar el R3 (cumplido o no), las esclavas del reto que aún lleva vuelven al bazar (Jorge, 28 nov); las que compró aparte se quedan.
+function devolverEsclavasR3(e, j) { for (const c of j.mano.filter((x) => x.tipo === 'item' && x.ref === 'esclava' && x.extra?.r3 && x.extra.de === j.id)) { quitarCarta(j, c.uid); devolverEsclava(e); } }
 function completarR3(data, e, pid, m) {
   const j = e.jugadores[pid];
   if (m.limite != null && j.turnos > m.limite) return perder(data, e, pid, m, 'llegaste tarde');
   const x = dado(e);
   mostrarDados(e, { por: pid, motivo: 'reto:R3', grupos: [{ etq: `${j.nombre} informa al Califa`, valores: [x] }], resumen: [`Dado ${x}: cobra ${5 * x} dinares.`] });
-  for (let i = 0; i < 2; i++) quitarPrimero(j, 'item', 'esclava'); quitarPrimero(j, 'item', 'mapa');
+  devolverEsclavasR3(e, j); quitarPrimero(j, 'item', 'mapa');
   quitarMision(j, m); hacer(e, pid, 'R3'); premio(data, e, pid, { dinares: 5 * x }, `${j.nombre} cumple las órdenes del Califa.`);
   cerrarReto(data, e, pid, 'R3', true);
 }
@@ -482,8 +484,9 @@ T.R3 = { ciudad: 'Bagdad', run(data, e, pid, ctx) {
 registrar('r3.acepta', (data, e, args, resp) => {
   const pid = resp.pid, j = e.jugadores[pid];
   if (resp.opcion !== 'si') { log(e, `${j.nombre} rechaza las órdenes del Califa.`, { pid }); return; }
-  // «de»: si otro las roba, se venden en Bagdad a 30 (Jorge, 28 nov)
-  darItem(e, j, 'esclava', { de: pid }); darItem(e, j, 'esclava', { de: pid }); darItem(e, j, 'mapa', { tesoro: 'ruman' });
+  // r3 (Jorge, 28 nov): salen de las 4 esclavas abisinias del bazar, con todas sus consecuencias (paga, noche de placer, huida);
+  // su dueño no las vende y al terminar el reto vuelven al bazar. fig: cuál monito la acompaña.
+  for (const fig of [1, 2]) if (esclavasEnBazar(e) > 0) { e.esclavasBazar = esclavasEnBazar(e) - 1; darItem(e, j, 'esclava', { r3: true, de: pid, fig }); } darItem(e, j, 'mapa', { tesoro: 'ruman' });
   nuevaMision(e, pid, { id: 'R3', visito: false, texto: 'Ve a Estambul y vuelve a Bagdad.' }, 3);
   anunciarReto(data, e, pid, 'R3', 'curso');
 });

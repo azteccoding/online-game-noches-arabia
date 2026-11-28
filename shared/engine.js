@@ -479,8 +479,7 @@ function iniciarTurno(data, e, id, idx) {
   j.dinares += ing;
   RET.ingresoPolimata(e, id);   // R55 (Jorge, 19 de noviembre): +12 dinares en Bagdad, Estambul, El Cairo o Andalucía
   if (j.pj === '4') j.noches += 5;                                                                       // Jamil: +5 noches por turno (R 10.6)
-  const esclavas = j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclava');
-  for (const c of esclavas) { if (j.dinares >= 1) j.dinares -= 1; j.noches += 5; }
+  ESC.esclavasInicioTurno(data, e, id);      // esclavas abisinias (Jorge, 28 nov): 2 dinares y una «noche de placer» cada una; sin dinero, huyen
   OBJ.animalesInicioTurno(data, e, id);                                                                   // albéitar y comida de los animales
   ESC.inicioTurno(data, e, id);                                                                           // la paga de los esclavos y su amarre (Jorge, 27 de noviembre)
   TES.llegaMapaJorasan(data, e, id);                                                                      // mapa del Jorasán que le mandaron con los piratas
