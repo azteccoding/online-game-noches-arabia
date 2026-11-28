@@ -369,6 +369,31 @@ function forzar(e, ...valores) {
   ({ g, e, pid, j, c } = prep('camello'));
   assert.ok(!g.act(pid, { t: 'usar', uid: c.uid, destino: 'Damasco' }).ok, 'el camello solo va al Magreb, a Samarcanda y a Yemen');
   assert.ok(g.act(pid, { t: 'usar', uid: c.uid, destino: 'Samarcanda' }).ok); assert.equal(j.ciudad, 'Samarcanda');
+  // Jorge (28 de noviembre): con silla de montar (caballo) o alforja (camello) viajar ya no termina el turno
+  ({ g, e, pid, j, c } = prep('caballo')); darItem(e, j, 'silla', { turnos: 3 });
+  { const OBJ = await import('../shared/objetos.js'); assert.ok(OBJ.disponibles(data, e, pid).some((x) => x.uid === c.uid && /sigues con tu acción principal/.test(x.titulo)), 'la acción lo dice'); }
+  assert.ok(g.act(pid, { t: 'usar', uid: c.uid, destino: 'Andalucía' }).ok); assert.equal(j.ciudad, 'Andalucía');
+  assert.ok(e.turno.pid === pid && !e.turno.principal && !e.turno.fin && !e.turno.finTrasCC, 'con silla sigue con su acción principal');
+  ({ g, e, pid, j, c } = prep('camello')); darItem(e, j, 'alforja', { turnos: 3 });
+  assert.ok(g.act(pid, { t: 'usar', uid: c.uid, destino: 'Samarcanda' }).ok);
+  assert.ok(e.turno.pid === pid && !e.turno.principal && !e.turno.fin && !e.turno.finTrasCC, 'con alforja sigue con su acción principal');
+  ({ g, e, pid, j, c } = prep('camello'));
+  assert.ok(g.act(pid, { t: 'usar', uid: c.uid, destino: 'Samarcanda' }).ok);
+  assert.ok(e.turno.pid !== pid || (e.turno.principal && (e.turno.fin || e.turno.finTrasCC)), 'sin alforja, el camello termina el turno');
+  {
+    const OBJ = await import('../shared/objetos.js');
+    const g2 = partida(['4', '7']); g2.act(g2.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(g2.iniciar().ok);
+    const e2 = g2.e, [a2, b2] = g2.ids, A2 = e2.jugadores[a2];
+    const listo = (ciudad) => { A2.ciudad = ciudad; turnoDe(e2, b2, e2.jugadores[b2].ciudad); e2.turno.fase = 'acciones'; e2.dados = null; e2.colaDados = []; e2.pend = null; e2.colaPend = []; };
+    listo('Damasco'); A2.dinares = 50;
+    assert.ok(!OBJ.tienda(data, e2, a2).some((x) => x.ref === 'silla'), 'fuera de Andalucía no hay sillas');
+    assert.ok(!g2.act(a2, { t: 'comprar', ref: 'silla' }).ok);
+    listo('Andalucía'); assert.ok(OBJ.tienda(data, e2, a2).find((x) => x.ref === 'silla')?.puede);
+    { const r = g2.act(a2, { t: 'comprar', ref: 'silla' }); assert.ok(r.ok, r.error); } assert.equal(A2.dinares, 44); assert.ok(tieneItem(A2, 'silla'));
+    listo('Andalucía'); assert.ok(!g2.act(a2, { t: 'comprar', ref: 'silla' }).ok, 'solo una');
+    for (let k = 0; k < 3; k++) OBJ.caducarSillas(data, e2, a2);
+    assert.ok(!tieneItem(A2, 'silla'), 'se gasta a los 3 turnos'); assert.equal(e2.sillas, 4, 'vuelve a la venta');
+  }
   ({ g, e, pid, j, c } = prep('alfombra', 'Damasco'));
   assert.ok(!g.act(pid, { t: 'usar', uid: c.uid, destino: 'Bagdad' }).ok, 'la alfombra no va a Bagdad');
   assert.ok(g.act(pid, { t: 'usar', uid: c.uid, destino: 'India' }).ok, 'la alfombra sí llega a India');

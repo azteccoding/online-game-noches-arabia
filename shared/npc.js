@@ -2,7 +2,7 @@
 import {
   ok, err, rnd, dado, dados, suma, log, nombre, ciudadDe, pjDe, activos, humanosVivos, enCiudad, mostrarDados, pedir, registrar, eliminar, pagar, puedePagar, tarifa, HOOK,
   puedePrincipal, tieneItem, tieneObj, consumirObj, uid, vivos, patrimonio, info, quitarPrimero,
-marcarBuscado,
+marcarBuscado, viajeTerminaTurno,
 enPartida, cargaExcedida, objDe, CARGA_ITEMS, ITEMS, pesaCarta, burrosEn, esRutaMar, } from './base.js';
 import { atacar, validarAtaque, bonosCombate, conArco } from './pelea.js';
 import { vender, existenciaArma, quitarArma, RECARGO_ARMA, comprar, motivoNoMongol, destinosTransporte, burroDelMercado, VENTA_BURRO_MERCADO } from './objetos.js';
@@ -173,7 +173,7 @@ function movimiento(data, e, pid) {
     const an = animalPara(data, j, destino, e) || animalPara(data, j, paso, e);
     if (an?.ref === 'burro') t.burroUsado = true;
     if (!an && j.herido && esRutaMar(j.ciudad, paso)) { log(e, 'Yafar NPC está herido y no puede embarcarse.', { pid }); return; }   // Jorge (19 de noviembre)
-    if (an) { const dst = destinosTransporte(data, an.ref, j.ciudad).includes(destino) ? destino : paso; HOOK.viajarPropio(data, e, pid, { destino: dst, motivo: ITEMS[an.ref].nombre.toLowerCase(), termina: !!data.objetos.transportes?.[an.ref]?.terminaTurno }); if (dst === destino) return; continue; }
+    if (an) { const dst = destinosTransporte(data, an.ref, j.ciudad).includes(destino) ? destino : paso; HOOK.viajarPropio(data, e, pid, { destino: dst, motivo: ITEMS[an.ref].nombre.toLowerCase(), termina: viajeTerminaTurno(data, j, an.ref) }); if (dst === destino) return; continue; }
     HOOK.partir(data, e, pid, { destino: paso, precio: 0, servicios: false, hilo: false });
   }
   void t;

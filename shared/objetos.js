@@ -3,7 +3,7 @@ import * as ESC from './esclavos.js';
 import {
   ok, err, dado, dados, suma, log, nombre, ciudadDe, objDe, activos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, recortarMano, pagar, devolverObjeto,
   publicarCarta, cartaDatos, robar, robarBotin, ITEMS, TESOROS, HOOK, esLibro, valorLibro, valorVino, mostrarDados, consumirObj, info, puedePrincipal, nObjetos, pedir, registrar, eliminar, tarifa, vivos,
-motivoNoSalir, pesoFlechas, ALFORJA, LAMPARA, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
+motivoNoSalir, pesoFlechas, ALFORJA, SILLA, MONTURA_SIGUE, viajeTerminaTurno, LAMPARA, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
 ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo, alertaRoja, ESCLAVAS, esclavasEnBazar, esclavasEn, sacarEsclava, devolverEsclava } from './base.js';
 // Yeguas de la estepa y caballos mongoles (Jorge, 12 de noviembre). Reto R50 en Samarcanda: de 1 a 3 yeguas a 70 cada una. El mercado de
 // Estambul paga 150 por yegua y cada yegua que llega pone a la venta un caballo mongol (32 dinares) en Estambul. El caballo mongol te lleva
@@ -160,6 +160,16 @@ export function comprar(data, e, pid, a) {
     if (!tieneCarga(j) && nCarga(j) >= limiteCarga(e, j)) return err(MSJ_COMPRA_LLENO + '.');
     j.dinares -= LAMPARA.precio; e.lamparas[j.ciudad] = n - 1; darItem(e, j, 'lampara');
     log(e, `${j.nombre} compra una lámpara de aceite en ${j.ciudad} por ${LAMPARA.precio} dinares.`, { pid }); return ok();
+  }
+  if (a.ref === 'silla') {                                                                               // Jorge (28 de noviembre)
+    const n = sillasEn(e, j.ciudad);
+    if (j.ciudad !== SILLA.ciudad) return err('Las sillas de montar solo se venden en Andalucía.');
+    if (n <= 0) return err('No quedan sillas de montar a la venta.');
+    if (j.dinares < SILLA.precio) return err(`Cuesta ${SILLA.precio} dinares.`);
+    if (j.mano.filter((c) => c.tipo === 'item' && c.ref === 'silla').length >= SILLA.max) return err('Ya llevas una silla de montar.');
+    j.dinares -= SILLA.precio; e.sillas = n - 1;
+    darItem(e, j, 'silla', { turnos: SILLA.turnos });
+    log(e, `${j.nombre} compra una silla de montar en ${j.ciudad} por ${SILLA.precio} dinares.`, { pid }); return ok();
   }
   if (a.ref === 'alforja') {                                                                             // Jorge (19 de noviembre)
     const n = alforjasEn(e, j.ciudad), p = precioAlforja(j.ciudad);
@@ -538,6 +548,11 @@ function vender0(data, e, pid, a) {
     const p = precioAlfombraVenta(ciudad); quitarCarta(j, c.uid); j.dinares += p; moverAlfombras(e, ciudad, 1);
     log(e, `${j.nombre} vende una alfombra de Isfahán al bazar de ${ciudad} por ${p} dinares.`, { pid }); return ok();
   }
+  if (c.ref === 'silla') {                                                                              // Jorge (28 de noviembre): solo en Andalucía
+    if (ciudad !== SILLA.ciudad) return err('La silla de montar solo se vende en Andalucía.');
+    quitarCarta(j, c.uid); j.dinares += SILLA.venta; e.sillas = sillasEn(e, ciudad) + 1;
+    log(e, `${j.nombre} vende una silla de montar en ${ciudad} por ${SILLA.venta} dinar; vuelve a la venta.`, { pid }); return ok();
+  }
   if (c.ref === 'alforja') {                                                                            // Jorge (19 de noviembre): 1 dinar; el mercado la revende
     quitarCarta(j, c.uid); j.dinares += ALFORJA.venta; alforjasEn(e, ciudad); e.alforjas[ciudad] = (e.alforjas[ciudad] || 0) + 1;
     log(e, `${j.nombre} vende una alforja en ${ciudad} por ${ALFORJA.venta} dinar; queda a la venta ahí por ${precioAlforja(ciudad)}.`, { pid }); return ok();
@@ -608,6 +623,7 @@ export function dondeSeVende(data, x) {
 }
 export const lamparasEn = (e, ciudad) => { e.lamparas ||= Object.fromEntries(LAMPARA.ciudades.map((c) => [c, 1])); return e.lamparas[ciudad] || 0; };
 export const alforjasEn = (e, ciudad) => { e.alforjas ||= { [ALFORJA.ciudad]: ALFORJA.inicial }; return e.alforjas[ciudad] || 0; };
+export const sillasEn = (e, ciudad) => (ciudad === SILLA.ciudad ? (e.sillas ?? SILLA.inicial) : 0);
 export const precioAlforja = (ciudad) => (ciudad === ALFORJA.ciudad ? ALFORJA.precio : ALFORJA.reventa);
 // Al terminar cada turno de su dueño, la alforja pierde un turno; al llegar a 0 se deshilacha y vuelve al mercado de Basra.
 export function caducarAlforjas(data, e, pid) {
@@ -618,6 +634,17 @@ export function caducarAlforjas(data, e, pid) {
     quitarCarta(j, c.uid); alforjasEn(e, ALFORJA.ciudad); e.alforjas[ALFORJA.ciudad] += 1;
     log(e, `La alforja de ${j.nombre} se deshilacha y se esfuma: vuelve a la venta en ${ALFORJA.ciudad}.`, { pid });
     if (!j.npc) info(e, pid, 'Tu alforja se deshilachó', 'Se esfumó y vuelve a la venta en Basra.' + (cargaExcedida(j, e) ? ' ' + sobrecarga(j, e) : ''));
+  }
+}
+// La silla de montar dura 3 turnos de su dueño (como la alforja); al gastarse vuelve a la venta en Andalucía.
+export function caducarSillas(data, e, pid) {
+  const j = e.jugadores[pid]; if (!j) return;
+  for (const c of j.mano.filter((x) => x.tipo === 'item' && x.ref === 'silla')) {
+    c.extra = { ...(c.extra || {}), turnos: (c.extra?.turnos ?? SILLA.turnos) - 1 };
+    if (c.extra.turnos > 0) continue;
+    quitarCarta(j, c.uid); e.sillas = sillasEn(e, SILLA.ciudad) + 1;
+    log(e, `La silla de montar de ${j.nombre} se gasta: vuelve a la venta en ${SILLA.ciudad}.`, { pid });
+    if (!j.npc) info(e, pid, 'Tu silla de montar se gastó', 'Vuelve a la venta en Andalucía. Desde ahora, viajar en caballo vuelve a terminar tu turno.');
   }
 }
 export function tienda(data, e, pid) {
@@ -640,6 +667,8 @@ export function tienda(data, e, pid) {
       puede: !!pt && j.dinares >= pt.precio && !lleno, motivo: !pt ? motivoTinta(e, j.ciudad) : lleno ? MSJ_COMPRA_LLENO : j.dinares < pt.precio ? 'No te alcanza' : undefined }); }
   if (LAMPARA.ciudades.includes(j.ciudad)) { const n = lamparasEn(e, j.ciudad), p = LAMPARA.precio;   // Lámpara de aceite (Jorge, 20 de noviembre)
     r.push({ ref: 'lampara', nombre: ITEMS.lampara.nombre, tipo: 'Objeto original', texto: ITEMS.lampara.texto, precio: p, stock: n, puede: n > 0 && j.dinares >= p && !lleno, motivo: n <= 0 ? 'Agotada: solo había una y no se repone' : lleno ? MSJ_COMPRA_LLENO : j.dinares < p ? 'No te alcanza' : undefined }); }
+  if (j.ciudad === SILLA.ciudad) { const n = sillasEn(e, j.ciudad), tiene = tieneItem(j, 'silla');   // Silla de montar (Jorge, 28 de noviembre)
+    r.push({ ref: 'silla', nombre: ITEMS.silla.nombre, tipo: 'Objeto original', texto: ITEMS.silla.texto, precio: SILLA.precio, stock: n, puede: n > 0 && j.dinares >= SILLA.precio && !tiene, motivo: n <= 0 ? 'Agotadas: vuelven cuando alguien vende la suya o se le gasta' : tiene ? 'Ya llevas una silla de montar' : j.dinares < SILLA.precio ? 'No te alcanza' : undefined }); }
   { const n = alforjasEn(e, j.ciudad), p = precioAlforja(j.ciudad);   // Alforja (Jorge, 19 de noviembre)
     if (n > 0) { const tiene = j.mano.filter((c) => c.tipo === 'item' && c.ref === 'alforja').length, max = tieneCarga(j) ? ALFORJA.maxCon : ALFORJA.maxSin;
       r.push({ ref: 'alforja', nombre: ITEMS.alforja.nombre, tipo: 'Objeto original', texto: ITEMS.alforja.texto, precio: p, stock: n, puede: j.dinares >= p && tiene < max, motivo: tiene >= max ? (tieneCarga(j) ? `Con animal llevas hasta ${ALFORJA.maxCon}` : 'Sin animal solo puedes llevar una') : j.dinares < p ? 'No te alcanza' : undefined }); } }
@@ -714,6 +743,7 @@ export function estimarVenta(data, e, pid, c) {
     if (c.ref === 'shatranj') return SHATRANJ.venta[ciudad] ?? null;
     if (c.ref === 'almudDatiles') return ciudad === DATILES.ciudadVenta ? DATILES.venta : null;
     if (c.ref === 'pescado') return precioPescado(ciudad);
+    if (c.ref === 'silla') return ciudad === SILLA.ciudad ? SILLA.venta : null;
     if (c.ref === 'alforja') return ALFORJA.venta;
     if (c.ref === 'esclava') return !esclavaDeReto(j, c) && ESCLAVAS.ciudades.includes(ciudad) ? ESCLAVAS.precio - impuesto(data, e, ciudad, ESCLAVAS.precio) : null;
     if (['sal', 'cesta'].includes(c.ref)) return Math.floor({ sal: 5, cesta: 2 }[c.ref] / 2);
@@ -774,6 +804,7 @@ export function dondeVender(data, e, pid, c) {
   if (c.ref === 'mapa' && c.extra?.tesoro === 'jugador') return 'El banco no lo compra: véndelo o regálalo a otro jugador en un trato, o ve a esa ciudad a sacar los dinares.';
   if (c.ref === 'mapa') return 'En cualquier ciudad, a la mitad del valor del tesoro menos el impuesto; o ve a buscar el tesoro.';
   if (c.ref === 'alfombraIsfahan') return `En cualquier bazar por ${ALFOMBRAS.venta} dinares (Andalucía ${ALFOMBRAS.ventaCiudad['Andalucía']}; Isfahán solo ${ALFOMBRAS.recompraOrigen}); ahí queda a la venta ${ALFOMBRAS.margen} dinares más cara. O a otro jugador en un trato.`;
+  if (c.ref === 'silla') return `Solo en Andalucía, por ${SILLA.venta} dinar; vuelve a la venta ahí. Le quedan ${c.extra?.turnos ?? SILLA.turnos} turno(s).`;
   if (c.ref === 'alforja') return `En cualquier bazar por ${ALFORJA.venta} dinar; ese bazar la revende a ${ALFORJA.reventa} (en Basra, a ${ALFORJA.precio}). Le quedan ${c.extra?.turnos ?? ALFORJA.turnos} turno(s).`;
   if (c.ref === 'pescado') return `En cualquier bazar: Basra ${PESCA.venta.Basra}, Bagdad ${PESCA.venta.Bagdad} y en las demás ciudades ${PESCA.otra} dinares, sin impuesto; al venderlo se esfuma.`;
   if (c.ref === 'almudDatiles') return `Solo en ${DATILES.ciudadVenta}, por ${DATILES.venta} dinares el almud (la primera vez cumples el reto ${DATILES.reto}: +${DATILES.noches} noches).`;
@@ -870,7 +901,7 @@ export function disponibles(data, e, pid) {
       if (c.ref === 'burro' && yafarNoMonta(e, j)) continue;                       // Yafar NPC nunca monta burro (Jorge, 19 de noviembre)
       const vida = ANIMAL_DEF[c.ref] ? ` · le quedan ${turnosAnimal(data, c)} turno(s)` : '';   // con dos del mismo tipo, se distinguen por su vida
       if (c.ref === 'burro' && t.burroUsado && dest.length) { r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con Burro' + vida, bloqueado: BURRO_CANSADO }); continue; }
-      if (dest.length) r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con ' + ITEMS[c.ref].nombre + (data.objetos.transportes?.[c.ref]?.terminaTurno ? ' (termina tu turno)' : '') + vida, destinos: dest });
+      if (dest.length) r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con ' + ITEMS[c.ref].nombre + (viajeTerminaTurno(data, j, c.ref) ? ' (termina tu turno)' : MONTURA_SIGUE[c.ref] && data.objetos.transportes?.[c.ref]?.terminaTurno ? ` (con tu ${ITEMS[MONTURA_SIGUE[c.ref]].nombre.toLowerCase()} sigues con tu acción principal)` : '') + vida, destinos: dest });
       else if (c.ref === 'burro' && destinosTransporte(data, 'burro', j.ciudad).length) {   // Jorge (26 de noviembre): durante la Cruzada, desde El Cairo solo quedaba el Jorasán y no se decía por qué
         const cer = destinosTransporte(data, 'burro', j.ciudad).filter((q) => ciudadCerrada(e, q));
         r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con Burro' + vida, bloqueado: `Desde ${j.ciudad} el burro solo va a ${cer.join(' y ')}, y ahora no se puede ir: ${motivoCerrada(e, cer[0])}` });
@@ -973,7 +1004,7 @@ export function usar(data, e, pid, a) {
     if (ciudadCerrada(e, dest)) return err(motivoCerrada(e, dest));
     { const m = motivoNoSalir(e, j, false); if (m) return err(m); }
     if (c.ref === 'burro') t.burroUsado = true;
-    return HOOK.viajarPropio(data, e, pid, { destino: dest, motivo: ITEMS[c.ref].nombre.toLowerCase(), termina: !!data.objetos.transportes?.[c.ref]?.terminaTurno, consumeUid: null });   // la alfombra ya no se gasta (regla de la casa)
+    return HOOK.viajarPropio(data, e, pid, { destino: dest, motivo: ITEMS[c.ref].nombre.toLowerCase(), termina: viajeTerminaTurno(data, j, c.ref), consumeUid: null });   // la alfombra ya no se gasta (regla de la casa)
   }
   if (c.tipo === 'objeto' && c.ref === 'OB10' && a.via === 'pescar') return pescar(data, e, pid);
   if (c.tipo === 'item' && c.ref === 'veneno') return usarVeneno(data, e, pid, c, a);

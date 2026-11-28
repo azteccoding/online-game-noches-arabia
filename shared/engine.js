@@ -403,7 +403,7 @@ function ejFinTurno(data, e) {
 function siguienteTurno(data, e, desde) {
   ejFinTurno(data, e);
   { const jt = e.turno && e.jugadores[e.turno.pid]; if (jt) jt.extra.enCero = jt.dinares <= 0 ? (jt.extra.enCero || 0) + 1 : 0; }   // turnos seguidos que terminas sin dinares (servicio del Emir)
-  if (e.turno) { NPC.revisarEncargo(data, e, e.turno.pid); carreraFinTurno(data, e); OBJ.animalesFinTurno(data, e, e.turno.pid); OBJ.caducarKanmakan(data, e, e.turno.pid); OBJ.caducarDados(data, e, e.turno.pid); OBJ.caducarAlforjas(data, e, e.turno.pid); RET.recibirDestreza(data, e, e.turno.pid); RET.finEstudio(data, e, e.turno.pid); RET.finForja(data, e, e.turno.pid); OBJ.anotarDuenos(e); hazanasFinTurno(data, e); }
+  if (e.turno) { NPC.revisarEncargo(data, e, e.turno.pid); carreraFinTurno(data, e); OBJ.animalesFinTurno(data, e, e.turno.pid); OBJ.caducarKanmakan(data, e, e.turno.pid); OBJ.caducarDados(data, e, e.turno.pid); OBJ.caducarAlforjas(data, e, e.turno.pid); OBJ.caducarSillas(data, e, e.turno.pid); RET.recibirDestreza(data, e, e.turno.pid); RET.finEstudio(data, e, e.turno.pid); RET.finForja(data, e, e.turno.pid); OBJ.anotarDuenos(e); hazanasFinTurno(data, e); }
   { const jt = e.turno && e.jugadores[e.turno.pid]; if (jt && e.turno.malHeridoAhora && jt.malHerido) jt.malHerido = false; }   // pasó su turno mal herido: el siguiente, solo herido
   if (e.turno && e.rayhan?.por === e.turno.pid) { RET.rayhanFinTurno(data, e, e.turno.pid); if (e.fase !== 'juego') return ok(); }   // R68: se cobra la deuda con Rayhán
   if (e.turno && e.asesinos?.pendiente?.victima === e.turno.pid) { NPC.actuanAsesinos(data, e); if (e.fase !== 'juego') return ok(); }   // los Asesinos actúan al cerrar el turno de su víctima
