@@ -23,6 +23,8 @@ import { crearPinturaNadir } from './nadir.js';
 import { crearSonido } from './sonido.js';
 import { crearEfectos } from './efectos.js';
 import { crearPelea } from './pelea.js';
+import { crearAsesinos } from './asesinos.js';
+import { cargarTexturaFigura } from './figuras.js';
 import { crearRonda } from './ronda.js';
 import { crearFlota } from './dhow.js';
 import { ARMAS, NOMBRE_ARMA } from './armas.js';
@@ -120,6 +122,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   camara.figuras = () => fichas.fichas.map((f) => ({ p: f.nodo.position, giro: f.giro, ref: f }));
   const pinturaNadir = crearPinturaNadir(escena, DIR.arte3d, () => pedirCuadro()); camara.conPintura = (f) => pinturaNadir.caras(f);   // vista nadir: a quién mirar desde abajo
   const pelea = crearPelea({ escena, tablero, fichas, camara, efectos, sonido, mats });
+  const asesinos = crearAsesinos({ escena, tablero, fichas, camara, efectos, sonido, mats, recursos, cargarTextura: (pid) => cargarTexturaFigura(recursos.figuras[pid].atlas, renderer.capabilities.getMaxAnisotropy()) });
   const ifrit = crearIfrit({ escena, mats, efectos, sonido, camara, tablero, figuraGenio: recursos.figuras.G });
   const ritmo = menosMovimiento ? 2.4 : 1;      // con «menos movimiento» las secuencias largas van abreviadas
   const api = {};
@@ -192,7 +195,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   let t = 0, reloj = 0, cuadros = 0, raf = 0, pausaManual = false, oculto = typeof document !== 'undefined' && document.hidden, fueraDeVista = false, medio = 0, muestras = 0, enfriar = 3;
   let atenuada = false, ultimoDibujo = 0, sombraSucia = true, conIfrit = false, relojFondo = 0;
   const corriendo = () => !destruida && !pausaManual && !oculto && !fueraDeVista && !sinContexto;
-  const enMovimiento = () => ronda.enCurso || pelea.activa || ifrit.activo || dados.estado !== 'quieto' || camara.enVuelo || fichas.fichas.some((f) => f.viaje || f.laud);
+  const enMovimiento = () => ronda.enCurso || pelea.activa || asesinos.activo || ifrit.activo || dados.estado !== 'quieto' || camara.enVuelo || fichas.fichas.some((f) => f.viaje || f.laud);
   function pedirCuadro() {
     if (destruida) return;
     if (corriendo()) { if (relojFondo) { clearInterval(relojFondo); relojFondo = 0; sonido.fondo(false); } if (!raf) raf = requestAnimationFrame(cuadro); }
@@ -211,7 +214,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
       // Jorge (24 de noviembre): mientras el genio sale, flota y vuelve a su lámpara, todo lo demás se queda como está
       const dm = quietoPorGenio() ? 1e-7 : dt; desfase += dt - dm; const tm = t - desfase;
       camara.actualizar(dt); ronda.actualizar(dm * ritmo);
-      tablero.actualizar(tm, dm, esc); flota.actualizar(tm, dm); fichas.actualizar(tm, dm * (menosMovimiento ? 1.8 : 1), esc); pelea.actualizar(dm * ritmo, esc);
+      tablero.actualizar(tm, dm, esc); flota.actualizar(tm, dm); fichas.actualizar(tm, dm * (menosMovimiento ? 1.8 : 1), esc); pelea.actualizar(dm * ritmo, esc); asesinos.actualizar(dm * ritmo, esc);
       if (ifrit.actualizar(t, dt * ritmo)) conIfrit = true; efectos.actualizar(dt); dados.actualizar(dt);
       if (tablero.sucio || fichas.sucio || dados.sucio || flota.sucio) sombraSucia = true;
     }
@@ -235,14 +238,15 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
     const realCuadro = ultimoDibujo ? (ahora - ultimoDibujo) / 1000 : 0.016; ultimoDibujo = ahora; cuadros++;
     const vista0 = camara.leer(), esc = Math.min(1.5, Math.max(1, (vista0.d / 22) ** 0.45));
     conIfrit = false; escPrevia = esc; fichas.mirarDesde(camara.cam.position);
-    if (pelea.golpeando !== !!estado.peleaVista) { estado.peleaVista = pelea.golpeando; llamar("alPelear", estado.peleaVista); }      // golpes o flecha en marcha: la pantalla se despeja
+    const golpes = pelea.golpeando || asesinos.activo;      // los Asesinos también despejan la pantalla mientras atacan
+    if (golpes !== !!estado.peleaVista) { estado.peleaVista = golpes; llamar("alPelear", estado.peleaVista); }      // golpes o flecha en marcha: la pantalla se despeja
     // Jorge (25 de noviembre): ningún monito da vueltas solo por acercarte (giraCerca queda apagado para todos). Tu monito gira
     // únicamente si lo tocas; los de los demás nunca giran para ti.
     for (const f of fichas.fichas) f.giraCerca = false;
     const dt = simular(transcurrido(), esc);
     amb.actualizar(t - desfase, camara.cam); renderer.toneMappingExposure = amb.cielo.exposicion * (1 - 0.3 * ifrit.nivel);
     const vista = camara.leer();
-    const agitado = ronda.enCurso || pelea.activa || ifrit.activo || fichas.fichas.some((f) => f.viaje || f.laud);
+    const agitado = ronda.enCurso || pelea.activa || asesinos.activo || ifrit.activo || fichas.fichas.some((f) => f.viaje || f.laud);
     tamSombra(agitado ? Math.min(sombraBase(), 2048) : sombraBase());      // con la sombra de 2048 (o menos) ya no cambia de tamaño
     tablero.superficie.ponerLuna(amb.dirLuna, COLOR_LUNA, 1.6 * amb.cielo.noche);
     tablero.superficie.actualizar(t, dt, camara.cam, vista, !camara.enVuelo && !abajo);
@@ -327,6 +331,20 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
     ponerJugador(j) { const p = Promise.resolve(fichas.poner(j)).then(() => { pedirCuadro(); }); pedirCuadro(); return p; },
     actualizarJugador(id, cambios) { ficha(id); const p = Promise.resolve(fichas.poner({ ...cambios, id })).then(() => { pedirCuadro(); }); pedirCuadro(); return p; },
     quitarJugador(id) { fichas.quitar(ficha(id)); pedirCuadro(); },
+    // Los Asesinos matan a la víctima (Jorge, 28 de noviembre): tres sombras con cimitarras la acuchillan y cae muerta. Solo
+    // animación; se resuelve al terminar (la ficha queda oculta: quien llama la retira con quitarJugador).
+    ataqueAsesinos(id) {
+      return new Promise((ok, mal) => {
+        const f = ficha(id);
+        // si todavía va de camino (o en otra animación), los Asesinos esperan a que llegue y se quede quieta (hasta 20 s)
+        const hasta = performance.now() + 20000;
+        const ir = () => {
+          if ((f.viaje || f.control || pelea.activa) && performance.now() < hasta) { setTimeout(ir, 150); return; }
+          alDia(); if (!asesinos.atacar(f, ok)) return mal(new Error('Los Asesinos no pueden atacar ahora a esa ficha.')); clearTimeout(relojVuelta); previaDados = null; pedirCuadro();
+        };
+        Promise.resolve(f.lista).then(ir, ir);
+      });
+    },
     jugadores() { return fichas.fichas.map((f) => ({ id: f.id, nombre: f.jugador.nombre, personaje: f.pid, color: f.jugador.color, ciudad: f.ciudad, viajando: !!f.viaje, arma: f.arma, transporte: f.transporte || null, esclavo: !!f.conEsclavo, cargador: !!f.conCargador, turno: f.turno })); },
     // Jorge (23 de noviembre): solo tu monito gira, al tocarlo o con el acercamiento máximo. id: tu jugador (null = nadie).
     ponerFichaPropia(id) { estado.propia = id ?? null; },

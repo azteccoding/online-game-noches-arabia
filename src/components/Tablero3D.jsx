@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { DATA, tablero, pjDe } from '../game/data.js';
 import { crearEscena } from '../escena3d/index.js';
-import { ponerEscena, escenaActual, enCola, viajeDe, quietos, dadosDePelea, armaDePelea } from '../game/escena3d.js';
+import { ponerEscena, escenaActual, enCola, viajeDe, quietos, dadosDePelea, armaDePelea, esperarAsesinos } from '../game/escena3d.js';
 import { marcarIfrit, avisar } from '../game/store.js';
 import { SONIDOS } from '../escena3d/banco/sonidos.js';
 import { leerAjusteSonido, guardarAjusteSonido } from '../game/sonidos3d.js';
@@ -80,7 +80,9 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
       if (previo.current[id]) continue;
       if (id.startsWith('npc:')) { enCola((e) => e.quitarJugador(id)); continue; }   // el NPC de una pelea se va cuando termina su animación
       const murio = !!jugadores[id]?.eliminado;    // muerto (asesinado, ghul, duelo…); a quien saca el banco o se va, solo se le quita la ficha
-      viajeDe(id, (e) => { if (murio) e.tocar('muerte'); return e.quitarJugador(id); });
+      // a quien matan los Asesinos lo acuchillan tres sombras y cae (Dados.jsx, tras los últimos dados): su ficha se retira después
+      const asesinado = murio && !!e3d?.asesinados?.[id];
+      viajeDe(id, async (e) => { if (asesinado) { await esperarAsesinos(id); e = escenaActual(); if (!e) return; } if (murio) e.tocar('muerte'); return e.quitarJugador(id); });
     }
     for (const f of ahora) {
       const a = antes[f.id];

@@ -29,16 +29,19 @@ const RE_LAUD = /^.+ toca el laúd en .+: gana /;
 export const laudDeLinea = (l) => (l?.pid && RE_LAUD.test(l.texto || '') ? { n: l.n, texto: l.texto, pieza: l.pieza === 2 ? 2 : 1 } : null);
 // «Callaron a X (…)» lo escribe la votación «Que se calle Jamil» (revisarVotoLaud) cuando la mayoría lo pide: ahí deja de tocar.
 const RE_CALLARON = /^Callaron a .+: deja de tocar/;
+// «X queda eliminado (Asesinos)…» lo escribe eliminar() (base.js): su ficha espera a que el tablero anime a los Asesinos.
+const RE_ASESINADO = /^.+ queda eliminado \(Asesinos\)/;
 
 export function vista3d(data, e) {
   const jugadores = {};
-  const viajes = {}, lauds = {}, callados = {};
+  const viajes = {}, lauds = {}, callados = {}, asesinados = {};
   let pelea = null;
   for (const l of e.log || []) {
     if (!l.pid) continue;
     const medio = medioDeViaje(l.texto); if (medio) viajes[l.pid] = { n: l.n, medio };
     pelea = peleaDeLinea(e, l) || pelea;
     const laud = laudDeLinea(l); if (laud) lauds[l.pid] = laud; else if (RE_CALLARON.test(l.texto || '')) callados[l.pid] = l.n;
+    if (RE_ASESINADO.test(l.texto || '')) asesinados[l.pid] = l.n;
   }
   for (const id of Object.keys(e.jugadores || {})) {
     const j = e.jugadores[id]; if (!j?.mano) continue;
@@ -64,5 +67,5 @@ export function vista3d(data, e) {
   if (pelea) pelea.viva = !!e.pelea && e.pelea.atk === pelea.atk && e.pelea.def === pelea.def;
   // Pelea contra un NPC con monito (el esposo de Zein): activa mientras queden sus dados en la mesa; mientras tanto su monito está en el tablero.
   if (pelea?.figura) pelea.activa = [e.dados, ...(e.colaDados || [])].some((d) => d && d.peleaNPC === pelea.n);
-  return { jugadores, pelea };
+  return { jugadores, pelea, asesinados };
 }

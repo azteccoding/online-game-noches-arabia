@@ -36,3 +36,9 @@ export const dadosDePelea = (d, P) => !!d && !!P && (P.figura ? d.peleaNPC === P
 // Arma con la que se planta cada uno: la del NPC viene con la pelea; la de un jugador, de la capa 3D.
 export const armaDePelea = (e3d, P, id) => (P?.figura && id === P.atk ? P.armaNPC || '' : e3d?.jugadores?.[id]?.armaPelea || '');
 export const quietos = (...ids) => Promise.all(ids.map((id) => viajes[id] || Promise.resolve()));
+// Los Asesinos (Jorge, 28 de noviembre): la ficha de su víctima no se retira hasta que el tablero anima el ataque, que va después de
+// los últimos dados (Dados.jsx). esperarAsesinos(id) espera ese final; soltarAsesinos(id) lo da (también si aquí no se animó).
+const asesinatos = {};
+const diferido = (id) => (asesinatos[id] ||= (() => { let ok; const p = new Promise((r) => { ok = r; }); p.ok = ok; return p; })());
+export const esperarAsesinos = (id, topeMs = 120000) => Promise.race([diferido(id), new Promise((r) => setTimeout(r, topeMs))]).then(() => { delete asesinatos[id]; });
+export function soltarAsesinos(id) { diferido(id).ok(); }

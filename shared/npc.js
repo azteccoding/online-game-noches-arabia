@@ -442,7 +442,7 @@ export function actuanAsesinos(data, e) {
   const rv = dados(e, 2), ra = dados(e, 2), tv = suma(rv) + mitad, ta = suma(ra) + K;
   mostrarDados(e, { por: v, npc: !!vic.npc, motivo: 'pelea', titulo, grupos: [{ etq: `${vic.nombre} se defiende de los Asesinos`, valores: rv }], resumen: [`${vic.nombre} saca ${rv.join(' + ')}.`] });
   const salva = tv > ta;
-  mostrarDados(e, { por: v, npc: true, motivo: 'pelea', titulo, grupos: [{ etq: 'Los Asesinos', valores: ra }], resumen: [
+  const dA = mostrarDados(e, { por: v, npc: true, motivo: 'pelea', titulo, grupos: [{ etq: 'Los Asesinos', valores: ra }], resumen: [
     `${vic.nombre}: dados ${rv.join(' + ')} = ${suma(rv)} · bonos ${b.partes.join(' · ') || 'ninguno'} (cuentan a la mitad: ${mitad >= 0 ? '+' : ''}${mitad}) → total ${tv}.`,
     `Los Asesinos: dados ${ra.join(' + ')} = ${suma(ra)} · maestría +${bonoAsesinos(e)}${extra.length ? ' · ' + extra.join(' · ') : ''} → total ${ta}.`,
     salva ? `${vic.nombre} sobrevive: queda herido y despierta en el Jorasán sin dinares ni noches.` : `${vic.nombre} muere a manos de los Asesinos, que se retiran para siempre.`] });
@@ -451,9 +451,14 @@ export function actuanAsesinos(data, e) {
     log(e, `${vic.nombre} sobrevive a los Asesinos: queda herido y despierta en el Jorasán sin dinares ni noches (conserva sus cartas).`, { pid: v, aviso: true });
     return;
   }
+  marcarAsesinato(dA, v);
   log(e, `${vic.nombre} muere a manos de los Asesinos, que se retiran para siempre.`, { pid: v, aviso: true });
   eliminar(data, e, v, { por: j && !j.eliminado ? p.por : null, soloNoches: true, causa: 'Asesinos' });
 }
+// Jorge (28 de noviembre): cuando los Asesinos matan, el tablero 3D anima tres sombras con cimitarras que acuchillan a la víctima
+// hasta que cae muerta. Va tras los últimos dados: estos dados lo dicen (la ficha, que sabe por «queda eliminado (Asesinos)» del
+// registro, espera la animación antes de retirarse). Solo vista.
+function marcarAsesinato(d, v) { if (d) d.asesinos = { victima: v }; }
 export const ASESINOS_BONO = 4;
 // Dificultad de los Asesinos (aparte de la de Yafar NPC; en línea empieza en fácil): fácil +3, normal +4, difícil +5. Una víctima sin bonos se salva
 // en el 16 %, el 10 % o el 5 % de los casos; con +2 a la mitad (armas, destreza o escudo), en el 34 %, el 24 % o el 16 %.
@@ -524,10 +529,11 @@ registrar('npc.victimaE1', (data, e, args, resp) => {
 });
 function sinPuja(data, e, probable) {
   const x = dado(e), j = e.jugadores[probable];
-  mostrarDados(e, { por: probable, motivo: 'asesinos', grupos: [{ etq: `${j.nombre}: ¿escapas de los Asesinos? Con 3 a 6 te salvas herido; con 1 o 2 mueres`, valores: [x] }], resumen: [x >= 3 ? `${j.nombre} escapa de los Asesinos y queda herido.` : `${j.nombre} muere a manos de los Asesinos.`] });
+  const d = mostrarDados(e, { por: probable, motivo: 'asesinos', grupos: [{ etq: `${j.nombre}: ¿escapas de los Asesinos? Con 3 a 6 te salvas herido; con 1 o 2 mueres`, valores: [x] }], resumen: [x >= 3 ? `${j.nombre} escapa de los Asesinos y queda herido.` : `${j.nombre} muere a manos de los Asesinos.`] });
   e.asesinos.actuaron = true;
   log(e, 'Los Asesinos (Hashashín) se retiran para siempre.');
   if (x >= 3) { j.herido = true; return; }
+  marcarAsesinato(d, probable);
   eliminar(data, e, probable, { causa: 'Asesinos' });
 }
 

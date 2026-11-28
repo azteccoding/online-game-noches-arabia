@@ -213,3 +213,23 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   assert.deepEqual(tramoDeTurno(0, 1), [ALBA, OCASO], 'uno solo: el día entero');
 }
 console.log('vista3d OK');
+
+// Los Asesinos (Jorge, 28 de noviembre): cuando matan, sus últimos dados llevan a la víctima (el tablero anima las sombras tras
+// ellos) y la vista 3D la marca como asesinada (su ficha espera esa animación antes de retirarse).
+{
+  const { actuanAsesinos } = await import('../shared/npc.js');
+  let visto = false;
+  for (let k = 0; k < 40 && !visto; k++) {
+    const { e, ids, asentar } = partida(['1', '2', '3']); asentar();
+    const v = ids[1], vic = e.jugadores[v]; vic.perdido = false; vic.transito = null; e.semilla = 1000 + k;
+    e.asesinos.pendiente = { por: ids[0], victima: v, precio: 10, turnoVictima: vic.turnos - 1 };
+    actuanAsesinos(data, e);
+    const todos = [e.dados, ...(e.colaDados || [])].filter(Boolean);
+    if (!vic.eliminado) { assert.ok(!todos.some((d) => d.asesinos), 'si sobrevive no hay animación de muerte'); continue; }
+    assert.ok(todos.some((d) => d.asesinos?.victima === v), 'los dados de los Asesinos dicen a quién matan');
+    assert.ok(vista3d(data, e).asesinados[v], 'la vista 3D sabe que la mataron los Asesinos');
+    visto = true;
+  }
+  assert.ok(visto, 'en 40 partidas los Asesinos matan al menos una vez');
+}
+console.log('vista3d: Asesinos OK');

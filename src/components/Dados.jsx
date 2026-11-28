@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { enviar, useJuego } from '../game/store.js';
 import { ACCIONES } from '../game/protocol.js';
 import { cartaDelMotivo } from '../game/orden.js';
-import { escenaActual, enCola, quietos, dadosDePelea, armaDePelea } from '../game/escena3d.js';
+import { escenaActual, enCola, quietos, dadosDePelea, armaDePelea, soltarAsesinos } from '../game/escena3d.js';
 
 // Dados rojos con puntos blancos, 100 % SVG (caras) sobre un cubo CSS 3D. El servidor decide los valores; el cliente solo anima.
 // Todos los clientes ven los mismos dados; cualquiera puede cerrar el resultado y entonces desaparecen para todos (estado.dados = null).
@@ -108,7 +108,8 @@ export default function Dados({ s }) {
     const ajeno = d.por !== s.yo && (String(d.motivo || '').startsWith('reto:') || d.motivo === 'ingreso' || d.motivo === 'tumba');
     const enMesa = !!escenaActual() && !ajeno && !document.hidden;
     const total = (enMesa ? RUEDA_3D_MS : RUEDA_MS) * nFilas;
-    if (transcurrido >= total) { setFila(-1); return undefined; }
+    const asesinos = d.asesinos?.victima || null;      // los Asesinos matan a alguien: tras estos dados, la animación (o, si aquí no se ve, que su ficha se retire)
+    if (transcurrido >= total) { setFila(-1); if (asesinos) soltarAsesinos(asesinos); return undefined; }
     // Juego 3D: los dados ruedan de verdad sobre la bandeja y caen en los valores que decidió el servidor; al detenerse sale el resultado.
     if (enMesa) {
       const gs = (d.grupos?.length ? d.grupos : [{ etq: '', valores: d.valores }]).map((g) => ({ etq: g.etq || '', valores: g.valores.slice(0, 6), color: colorGrupo(s, d, g), fijo: !!g.fijo }));
@@ -118,13 +119,16 @@ export default function Dados({ s }) {
       const flecha = d.boton === 'Disparar flecha' && dadosDePelea(d, P) ? { de: d.por, a: d.por === P.atk ? P.def : P.atk, acierta: /^¡Le da!/.test(d.resumen?.[0] || '') } : null;
       // El choque de armas va después de la última tirada de la pelea (Jorge, 23 de noviembre), y solo entonces sale el conteo.
       const choque = !flecha && P && !P.viva && !s.enCola && ['pelea', 'categoria'].includes(d.motivo) && dadosDePelea(d, P);
-      const reloj = setTimeout(() => { if (vivo) setEn3d(false); }, total + (flecha || choque ? 16000 : 9000));   // por si la animación no avisara
-      enCola(async (e) => { if (!vivo) return; await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
+      const reloj = setTimeout(() => { if (vivo) setEn3d(false); }, total + (flecha || choque || asesinos ? 16000 : 9000));   // por si la animación no avisara
+      enCola(async (e) => { if (!vivo) { if (asesinos) soltarAsesinos(asesinos); return; } await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
         if (flecha) await Promise.resolve(e.dispararFlecha(flecha.de, flecha.a, { acierta: flecha.acierta })).catch(() => {});
-        if (choque) { const arma = (id) => armaDePelea(s.e3d, P, id), esclavo = (id) => s.e3d.jugadores?.[id]?.esclavoArma || ''; await Promise.resolve(e.pelear(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) })).catch(() => {}); } })
-        .then(() => { if (vivo) { clearTimeout(reloj); setEn3d(false); } });
+        if (choque) { const arma = (id) => armaDePelea(s.e3d, P, id), esclavo = (id) => s.e3d.jugadores?.[id]?.esclavoArma || ''; await Promise.resolve(e.pelear(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) })).catch(() => {}); }
+        // los Asesinos (Jorge, 28 de noviembre): tres sombras acuchillan a la víctima y cae muerta; el conteo sale después
+        if (asesinos) { await Promise.resolve(e.ataqueAsesinos(asesinos)).catch(() => {}); soltarAsesinos(asesinos); } })
+        .then(() => { if (vivo) { clearTimeout(reloj); setEn3d(false); } }, () => { if (asesinos) soltarAsesinos(asesinos); });
       return () => { vivo = false; clearTimeout(reloj); };
     }
+    if (asesinos) soltarAsesinos(asesinos);      // sin tablero 3D a la vista: nada que animar
     const ts = [];
     const primera = Math.floor(transcurrido / RUEDA_MS);
     setFila(primera);
