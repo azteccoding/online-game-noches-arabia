@@ -482,7 +482,8 @@ T.R3 = { ciudad: 'Bagdad', run(data, e, pid, ctx) {
 registrar('r3.acepta', (data, e, args, resp) => {
   const pid = resp.pid, j = e.jugadores[pid];
   if (resp.opcion !== 'si') { log(e, `${j.nombre} rechaza las órdenes del Califa.`, { pid }); return; }
-  darItem(e, j, 'esclava'); darItem(e, j, 'esclava'); darItem(e, j, 'mapa', { tesoro: 'ruman' });
+  // «de»: si otro las roba, se venden en Bagdad a 30 (Jorge, 28 nov)
+  darItem(e, j, 'esclava', { de: pid }); darItem(e, j, 'esclava', { de: pid }); darItem(e, j, 'mapa', { tesoro: 'ruman' });
   nuevaMision(e, pid, { id: 'R3', visito: false, texto: 'Ve a Estambul y vuelve a Bagdad.' }, 3);
   anunciarReto(data, e, pid, 'R3', 'curso');
 });

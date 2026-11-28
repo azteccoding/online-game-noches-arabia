@@ -544,8 +544,13 @@ function vender0(data, e, pid, a) {
     if (!e.datilesBagdad) { e.datilesBagdad = true; log(e, `Llegaron dátiles a ${ciudad}: desde ahora todos los bazares venden «Dátiles y pan de viaje».`, { aviso: true }); }
     return ok();
   }
-  if (c.ref === 'esclava' || c.ref === 'sal' || c.ref === 'cesta') {
-    const p = { esclava: 20, sal: 5, cesta: 2 }[c.ref]; quitarCarta(j, c.uid); j.dinares += Math.floor(p / 2); log(e, `${j.nombre} vende ${ITEMS[c.ref].nombre}.`, { pid }); return ok();
+  if (c.ref === 'esclava') {                                                                            // Jorge (28 nov, 12:52 en México)
+    if (!esclavaRobada(j, c)) return err(MSJ_ESCLAVA_RETO);
+    if (ciudad !== 'Bagdad') return err(MSJ_ESCLAVA_ROBADA);
+    quitarCarta(j, c.uid); j.dinares += ESCLAVA_ROBADA_VENTA; log(e, `${j.nombre} vende una esclava abisinia robada en Bagdad por ${ESCLAVA_ROBADA_VENTA} dinares.`, { pid }); return ok();
+  }
+  if (c.ref === 'sal' || c.ref === 'cesta') {
+    const p = { sal: 5, cesta: 2 }[c.ref]; quitarCarta(j, c.uid); j.dinares += Math.floor(p / 2); log(e, `${j.nombre} vende ${ITEMS[c.ref].nombre}.`, { pid }); return ok();
   }
   if (c.ref === 'alfombra') {                                                                           // Jorge (10 de noviembre)
     if (!ALFOMBRA_VENTA.ciudades.includes(ciudad)) return err('La alfombra mágica solo se vende en Samarcanda o Isfahán.');
@@ -694,14 +699,21 @@ export function estimarVenta(data, e, pid, c) {
     if (c.ref === 'almudDatiles') return ciudad === DATILES.ciudadVenta ? DATILES.venta : null;
     if (c.ref === 'pescado') return precioPescado(ciudad);
     if (c.ref === 'alforja') return ALFORJA.venta;
-    if (['esclava', 'sal', 'cesta'].includes(c.ref)) return Math.floor({ esclava: 20, sal: 5, cesta: 2 }[c.ref] / 2);
+    if (c.ref === 'esclava') return esclavaRobada(j, c) && ciudad === 'Bagdad' ? ESCLAVA_ROBADA_VENTA : null;
+    if (['sal', 'cesta'].includes(c.ref)) return Math.floor({ sal: 5, cesta: 2 }[c.ref] / 2);
     const base = ITEMS[c.ref]?.precio ?? (c.ref === 'veneno' || c.ref === 'velo' ? 30 : 0);
     return base ? Math.floor(base / 2) : null;
   } catch { return null; }
 }
 
 // Dónde se vende cada carta y a cuánto (o para qué sirve si no se vende), para que «no se vende aquí» nunca quede sin explicación.
-const MITAD = { esclava: 10, sal: 2, cesta: 1 };
+const MITAD = { sal: 2, cesta: 1 };
+// Esclavas abisinias del reto R3 (Jorge, 28 nov, 12:52 en México): las tuyas, del reto, no se venden y solo sirven para lo que dice
+// el reglamento; si las robas (llegan a tu mano desde la de otro jugador), se venden en Bagdad a 30 dinares cada una.
+export const ESCLAVA_ROBADA_VENTA = 30;
+export const esclavaRobada = (j, c) => !!(c?.extra?.de && c.extra.de !== j?.id);
+const MSJ_ESCLAVA_RETO = 'Las esclavas abisinias del reto R3 no se venden: solo sirven para el reto.';
+const MSJ_ESCLAVA_ROBADA = `Las esclavas abisinias robadas solo se venden en Bagdad, por ${ESCLAVA_ROBADA_VENTA} dinares cada una.`;
 const MSJ_ESCLAVO_VENTA = 'Los esclavos no se venden al bazar: puedes dejarlo en una ciudad (cualquiera lo toma gratis) o amarrarlo con el Lazo de camellero (desde Acciones), o pasarlo a otro jugador en un trato.';
 const USO = {
   idolo: 'Destrúyelo en cualquier ciudad (100 noches) o véndelo en Estambul a los mercaderes venecianos (100 dinares, con riesgo de herejía). Sirve para: reto R41 (Andalucía).',
@@ -750,6 +762,7 @@ export function dondeVender(data, e, pid, c) {
   if (c.ref === 'alforja') return `En cualquier bazar por ${ALFORJA.venta} dinar; ese bazar la revende a ${ALFORJA.reventa} (en Basra, a ${ALFORJA.precio}). Le quedan ${c.extra?.turnos ?? ALFORJA.turnos} turno(s).`;
   if (c.ref === 'pescado') return `En cualquier bazar: Basra ${PESCA.venta.Basra}, Bagdad ${PESCA.venta.Bagdad} y en las demás ciudades ${PESCA.otra} dinares, sin impuesto; al venderlo se esfuma.`;
   if (c.ref === 'almudDatiles') return `Solo en ${DATILES.ciudadVenta}, por ${DATILES.venta} dinares el almud (la primera vez cumples el reto ${DATILES.reto}: +${DATILES.noches} noches).`;
+  if (c.ref === 'esclava') return `Las del reto R3 no se venden: solo sirven para el reto. Si las robas, se venden solo en Bagdad, por ${ESCLAVA_ROBADA_VENTA} dinares cada una.`;
   if (MITAD[c.ref] != null) return `En cualquier ciudad por ${MITAD[c.ref]} dinares.`;
   if (c.ref === 'alfombra') return `Solo en Samarcanda o Isfahán, por ${ALFOMBRA_VENTA.precio} dinares (se deshace: el bazar no la revende). También te saca del Jorasán.`;
   if (USO[c.ref]) return `No se vende. ${USO[c.ref]}`;

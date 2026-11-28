@@ -6287,3 +6287,17 @@ console.log('Sherezada: los dados antes que la muerte OK');
   }
   console.log('escudo con dos números, cortina en robos y trivia del segundo viaje OK');
 }
+
+// Jorge (28 nov, 12:52 en México): las esclavas abisinias del R3 no se venden (solo sirven para el reto); las robadas se venden en
+// Bagdad a 30 dinares cada una.
+{
+  const g = partida(['4', '7']); g.act(g.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(g.iniciar().ok);
+  const e = g.e, [a, b] = g.ids, A = e.jugadores[a];
+  A.ciudad = 'Bagdad'; turnoDe(e, a, 'Bagdad'); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+  const mia = darItem(e, A, 'esclava', { de: a }), robada = darItem(e, A, 'esclava', { de: b });
+  assert.ok(!g.act(a, { t: 'vender', uid: mia.uid }).ok, 'la del reto no se vende');
+  const antes = A.dinares; assert.ok(g.act(a, { t: 'vender', uid: robada.uid }).ok); assert.equal(A.dinares, antes + 30, 'la robada: 30 en Bagdad');
+  const otra = darItem(e, A, 'esclava', { de: b }); A.ciudad = 'Damasco'; e.turno.vendio = null; e.turno.ventas = null;
+  assert.ok(!g.act(a, { t: 'vender', uid: otra.uid }).ok, 'fuera de Bagdad no se vende');
+  console.log('esclavas abisinias del R3 OK');
+}
