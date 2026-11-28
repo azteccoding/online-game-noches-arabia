@@ -6147,6 +6147,38 @@ console.log('Sherezada: los dados antes que la muerte OK');
   console.log('R68 contratar a Rayhán OK');
 }
 
+// Rebelión de los Zanj (Jorge, 28 de noviembre): quien no está en Bagdad ni en Basra se encuentra un esclavo fugitivo (dado impar: de
+// pelea; par: de carga). El jugador se defiende siempre; si lo vence, se lo queda; si pierde, ataque a muerte. Aviso antes de la pelea.
+{
+  const { aplicarHistorico, ZANJ_FUGITIVO } = await import('../shared/eventos.js');
+  const vistos = { pelea: 0, carga: 0, queda: 0 };
+  for (let k = 1; k < 120 && (!vistos.pelea || !vistos.carga || !vistos.queda); k++) {
+    const g = partida(['4', '7', '5']); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b, c] = g.ids, A = e.jugadores[a], B = e.jugadores[b], C = e.jugadores[c];
+    A.ciudad = 'Bagdad'; B.ciudad = 'Damasco'; C.ciudad = 'Basra'; B.herido = false; e.semilla = k * 37;
+    B.mano = B.mano.filter((x) => !['alfanje', 'cimitarra', 'jambiya', 'arco', 'esclavoPelea', 'esclavoCarga'].includes(x.ref)); darItem(e, B, 'cimitarra'); B.destreza = true;
+    e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+    aplicarHistorico(data, e, 'H1');
+    const ds = [e.dados, ...e.colaDados].filter(Boolean);
+    const aviso = ds.find((d) => /lo ataca un esclavo fugitivo/.test(d.titulo || ''));
+    assert.ok(aviso && aviso.por === b, 'aviso «te ataca un esclavo fugitivo» solo para quien está fuera de Bagdad y Basra');
+    assert.ok(!ds.some((d) => d.por === a || d.por === c), 'en Bagdad y Basra no hay esclavo fugitivo');
+    const x = aviso.valores[0], tipo = x % 2 ? 'pelea' : 'carga';
+    assert.ok(ds.indexOf(aviso) < ds.findIndex((d) => d.peleaNPC), 'el aviso sale antes de los dados de la pelea');
+    const P = vista3d(data, e).pelea;
+    assert.equal(P.figura, ZANJ_FUGITIVO[tipo].figura); assert.equal(P.def, b, 'el jugador es el defensor');
+    const peleaD = ds.filter((d) => d.peleaNPC);
+    if (tipo === 'pelea') assert.ok(peleaD.some((d) => /alfanje \+2/.test(d.grupos[0].etq)), 'el de pelea lleva alfanje +2 con destreza');
+    else assert.ok(!peleaD.some((d) => /alfanje/.test(d.grupos[0].etq)), 'el de carga, sin armas ni destreza');
+    vistos[tipo]++;
+    const r = ZANJ_FUGITIVO[tipo].queda;
+    if (tieneItem(B, r)) { vistos.queda++; assert.ok(e.log.some((l) => /se lo queda/.test(l.texto)), 'si lo vence, se lo queda'); }
+    else assert.ok(B.eliminado || B.herido || B.malHerido || e.log.some((l) => /empatan/.test(l.texto)), 'si pierde, ataque a muerte');
+  }
+  assert.ok(vistos.pelea && vistos.carga && vistos.queda, 'salen los dos tipos y alguna vez se queda con él');
+  console.log('Rebelión de los Zanj: esclavo fugitivo OK');
+}
+
 // Peleas nuevas (Jorge, 28 de noviembre): mal herido dos turnos, Bagdad sin ataque a muerte, robo en Bagdad Buscado, robo y herido previo
 {
   const PEL = await import('../shared/pelea.js');

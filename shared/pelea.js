@@ -5,7 +5,7 @@ import { protegidaPorPoetas, MSJ_POETAS } from './eventosJugador.js';
 import {
   ok, err, dado, dados, suma, par, log, nombre, pedir, registrar, CONT, mostrarDados, eliminar, ciudadDe, pjDe, objDe, enCiudad,
   tieneItem, tieneObj, tieneEsp, quitarPrimero, devolverObjeto, recortarMano, activos, darObjeto, devolverPrincipal,
-marcarBuscado, PAPELES_ITEM, PAPELES_OBJ, destrezaCon, publicarCarta, info, jambiyaEscondida, jambiyaALaMano, NO_VUELVE, huidaCuentaViaje, nEsclavos, alertaRoja, ITEMS } from './base.js';
+marcarBuscado, PAPELES_ITEM, PAPELES_OBJ, destrezaCon, publicarCarta, info, jambiyaEscondida, jambiyaALaMano, NO_VUELVE, huidaCuentaViaje, nEsclavos, alertaRoja, ITEMS, darItem } from './base.js';
 
 const ARMAS = ['arco', 'alfanje', 'cimitarra', 'jambiya'];
 // Jorge (19 de noviembre): el arco no cuenta como arma para los ataques (robo, ataque a muerte, duelo) ni para «llevar armas»;
@@ -964,21 +964,24 @@ export function peleaNPC(data, e, pid, npc, { tituloExtra = '' } = {}) {
 // cualquier ataque a muerte. Si Rayhán pierde, muere (es un esclavo). Al terminar se llama a cont con { gana, dado }: gana = 'rayhan',
 // 'victima' o 'empate'; dado = el primer dado que tiró la víctima (el que se cobra).
 export const RAYHAN_PELEA = { nombre: 'Rayhán', bono: 2 };
-export function peleaRayhan(data, e, { por = null, victima, cont, nLog = null }) {
-  const V = e.jugadores[victima];
+// atacante (Rebelión de los Zanj, Jorge, 28 de noviembre): otro esclavo que ataca igual que Rayhán. { nom, bono, partes, intro, queda }:
+// partes = cómo se desglosa su bono; intro = cómo se presenta; queda = la carta (esclavoCarga o esclavoPelea) que gana quien lo vence.
+export function peleaRayhan(data, e, { por = null, victima, cont, nLog = null, atacante = null }) {
+  const V = e.jugadores[victima], A = atacante || { nom: RAYHAN_PELEA.nombre, bono: RAYHAN_PELEA.bono, partes: [`alfanje +${RAYHAN_PELEA.bono} (con destreza)`], intro: 'Rayhán, esclavo de pelea con alfanje y destreza en alfanje,' };
   const P = e.peleaRayhan = { tipo: 'matar', rayhan: true, por, atk: null, def: victima, ciudad: V.ciudad, nLog, cont, mods: { [victima]: {} }, rayhanMenos: 0,
-    titulo: `Ataque a muerte: Rayhán contra ${V.nombre}`, conEsclavo: { [victima]: nEsclavos(V, 'esclavoPelea') > 0 } };
+    nom: A.nom, bono: A.bono, partesBono: A.partes, queda: A.queda || null, conEsclavo: { [victima]: nEsclavos(V, 'esclavoPelea') > 0 } };
+  P.titulo = `Ataque a muerte: ${P.nom} contra ${V.nombre}`;
   const nD = nPel(e, P, victima), npcR = !por || esNPC(e, por), npcV = esNPC(e, victima);
   const md = (o) => { const d = mostrarDados(e, { titulo: P.titulo, ...o }); if (d && nLog) d.peleaNPC = nLog; return d; };
-  const inicio = [`Rayhán, esclavo de pelea con alfanje y destreza en alfanje, ataca a muerte a ${nD}. ${QUE_SE_JUEGA.matar[0].toUpperCase()}${QUE_SE_JUEGA.matar.slice(1)}.`];
+  const inicio = [`${A.intro} ataca a muerte a ${nD}. ${QUE_SE_JUEGA.matar[0].toUpperCase()}${QUE_SE_JUEGA.matar.slice(1)}.`];
   // 1) la flecha de la víctima, si pelea ella y lleva arco con flechas (Rayhán no tiene escudo)
   if (!P.conEsclavo[victima]) {
     avisoSinFlechas(data, e, victima, P.ciudad);
     const a = tiroDeArco(data, e, victima, P.ciudad);
     if (a) {
       if (a.acierta) P.rayhanMenos = ARCO_MENOS;
-      if (a.murcia) log(e, `${V.nombre}, Campeón de Murcia, dispara sin fallar: Rayhán pelea con −${ARCO_MENOS}.`, { pid: victima });
-      else md({ por: victima, npc: npcV, motivo: 'pelea', boton: 'Disparar flecha', grupos: [{ etq: `${V.nombre} dispara una flecha a Rayhán: ${textoFlecha(!!V.extra?.entrenado?.arco)}`, valores: [a.x] }], resumen: [...inicio.splice(0), a.acierta ? `¡Le da! Rayhán pelea con −${ARCO_MENOS}.` : 'La flecha falla.'] });
+      if (a.murcia) log(e, `${V.nombre}, Campeón de Murcia, dispara sin fallar: ${P.nom} pelea con −${ARCO_MENOS}.`, { pid: victima });
+      else md({ por: victima, npc: npcV, motivo: 'pelea', boton: 'Disparar flecha', grupos: [{ etq: `${V.nombre} dispara una flecha a ${P.nom}: ${textoFlecha(!!V.extra?.entrenado?.arco)}`, valores: [a.x] }], resumen: [...inicio.splice(0), a.acierta ? `¡Le da! ${P.nom} pelea con −${ARCO_MENOS}.` : 'La flecha falla.'] });
     }
   }
   // 2) la categoría de la víctima
@@ -989,12 +992,12 @@ export function peleaRayhan(data, e, { por = null, victima, cont, nLog = null })
   } else if (cat === 'D') dadosPorArma(data, e, P, victima, md, inicio.splice(0));
   if (cat === 'B') {
     const x = dado(e); P.ventajaB = par(x) ? 1 : 2;
-    md({ por: victima, npc: npcV, motivo: 'categoria', grupos: [{ etq: `${nD} tiene destreza pero ningún arma: tira un dado. Par, toma piedras y vidrios y Rayhán suma 1 punto de ventaja; impar, Rayhán suma 2`, valores: [x] }], resumen: [...inicio.splice(0), `Sale ${x}: Rayhán sumará ${P.ventajaB} de ventaja.`] });
+    md({ por: victima, npc: npcV, motivo: 'categoria', grupos: [{ etq: `${nD} tiene destreza pero ningún arma: tira un dado. Par, toma piedras y vidrios y ${P.nom} suma 1 punto de ventaja; impar, ${P.nom} suma 2`, valores: [x] }], resumen: [...inicio.splice(0), `Sale ${x}: ${P.nom} sumará ${P.ventajaB} de ventaja.`] });
   }
   P.cat = cat; P.inicio = inicio; P.npcR = npcR; P.npcV = npcV;
   const dos = numerosEscudo(e, P, victima);
   if (cat === 'A' && !npcV) {
-    pedir(e, { tipo: 'numeros', para: [victima], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `Rayhán te ataca a muerte y no tienes armas ni destreza: tomas piedras y palos. ${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de ellos' : 'tu número'}, ganas; si no, gana Rayhán, y si el dado cae a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}, mueres (si no, quedas mal herido).`,
+    pedir(e, { tipo: 'numeros', para: [victima], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `${may(P.nom)} te ataca a muerte y no tienes armas ni destreza: tomas piedras y palos. ${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de ellos' : 'tu número'}, ganas; si no, gana ${P.nom}, y si el dado cae a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}, mueres (si no, quedas mal herido).`,
       modo: 'multi', min: dos, max: dos, opciones: [1, 2, 3, 4, 5, 6].map((n) => ({ id: String(n), texto: String(n) })), porDefecto: dos > 1 ? ['3', '4'] : ['3'], cont: { fn: 'rayhan.numero', args: {} } });
     return;
   }
@@ -1006,50 +1009,51 @@ function rayhanDados(data, e, numeros) {
   const ns = Array.isArray(numeros) ? numeros : [Number(numeros) || 3], numero = listaNum(ns);
   const victima = P.def, nD = nPel(e, P, victima), md = (o) => { const d = mostrarDados(e, { titulo: P.titulo, ...o }); if (d && P.nLog) d.peleaNPC = P.nLog; return d; };
   const pe = penaEscudo(data, e, P), menos = P.rayhanMenos + pe;
-  const partesR = [`alfanje +${RAYHAN_PELEA.bono} (con destreza)`, ...(P.rayhanMenos ? [`flecha −${P.rayhanMenos}`] : []), ...(pe ? [`escudo de ${nD} −${pe}`] : [])];
+  const partesR = [...P.partesBono, ...(P.rayhanMenos ? [`flecha −${P.rayhanMenos}`] : []), ...(pe ? [`escudo de ${nD} −${pe}`] : [])];
   let r, dadoV;
   if (P.cat === 'A') {
     const x = dado(e); dadoV = x; r = { ganaAtk: !ns.includes(x), empate: false, margen: Math.min(...ns.map((n) => Math.abs(x - n))) };
-    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD} dijo ${numero} y tira un dado: si sale, gana; si no, gana Rayhán`, valores: [x] }], resumen: [...P.inicio, ns.includes(x) ? `¡Sale ${x}! Gana ${nD}.` : `Sale ${x}: gana Rayhán.`] });
+    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD} dijo ${numero} y tira un dado: si sale, gana; si no, gana ${P.nom}`, valores: [x] }], resumen: [...P.inicio, ns.includes(x) ? `¡Sale ${x}! Gana ${nD}.` : `Sale ${x}: gana ${P.nom}.`] });
   } else if (P.cat === 'B') {
     const v = P.ventajaB || 1, dA = dado(e), dB = dado(e), tA = dA + v - P.rayhanMenos - pe, tB = dB; dadoV = dB;
     r = resultado(P, tA, tB);
-    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${P.por ? nombre(e, P.por) + ' lanza por Rayhán' : 'Rayhán lanza'}: un dado, más ${v} de ventaja`, valores: [dA] }], resumen: [...P.inicio, `Rayhán: dado ${dA} · ventaja +${v}${menos ? ` · ${partesR.slice(1).join(' · ')}` : ''} → ${tA}.`] });
-    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD} tira su dado: Rayhán lleva ${tA}`, valores: [dB] }], resumen: [`${nD}: dado ${dB} → ${tB}.`, textoGanaR(r, nD, tA, tB)] });
+    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${P.por ? nombre(e, P.por) + ` lanza por ${P.nom}` : `${may(P.nom)} lanza`}: un dado, más ${v} de ventaja`, valores: [dA] }], resumen: [...P.inicio, `${may(P.nom)}: dado ${dA} · ventaja +${v}${menos ? ` · ${partesR.slice(1).join(' · ')}` : ''} → ${tA}.`] });
+    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD} tira su dado: ${P.nom} lleva ${tA}`, valores: [dB] }], resumen: [`${nD}: dado ${dB} → ${tB}.`, textoGanaR(r, nD, tA, tB, P.nom)] });
   } else {
-    const bR = { total: RAYHAN_PELEA.bono - menos, resta: 0, partes: partesR }, bV = bonosCombate(data, e, victima, 'def', P.ciudad, P.mods[victima], P);
+    const bR = { total: P.bono - menos, resta: 0, partes: partesR }, bV = bonosCombate(data, e, victima, 'def', P.ciudad, P.mods[victima], P);
     const x = luchaD(data, e, null, victima, bR, bV); dadoV = x.vB; r = resultado(P, x.tA, x.tB);
-    const nR = P.por ? `${nombre(e, P.por)} (por Rayhán)` : 'Rayhán';
-    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${nR}: dado de ventaja. Quien saque más suma +1; si empatan, es de ${nD}`, valores: [x.vA] }], resumen: [...P.inicio, `Rayhán saca ${x.vA} en su dado de ventaja.`] });
-    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD}: dado de ventaja (Rayhán sacó ${x.vA})`, valores: [x.vB] }], resumen: [`${nD} saca ${x.vB}: la ventaja (+1) es para ${x.ventA ? 'Rayhán' : nD}.`] });
-    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${nR}: 2 dados, más ${partesR.join(', ')}`, valores: x.rA }], resumen: [`Rayhán: ${partesBando(x.rA, bR, bV, x.ventA, 0, false, x.jamA).join(' · ')} → total ${x.tA}.`] });
-    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD}: 2 dados, más sus bonos (${listaBonos(bV)}). Rayhán lleva ${x.tA}`, valores: x.rB }], resumen: [`${nD}: ${partesBando(x.rB, bV, bR, x.ventB, 0, false, x.jamB).join(' · ')} → total ${x.tB}.`, textoGanaR(r, nD, x.tA, x.tB)] });
+    const nR = P.por ? `${nombre(e, P.por)} (por ${P.nom})` : `${may(P.nom)}`;
+    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${nR}: dado de ventaja. Quien saque más suma +1; si empatan, es de ${nD}`, valores: [x.vA] }], resumen: [...P.inicio, `${may(P.nom)} saca ${x.vA} en su dado de ventaja.`] });
+    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD}: dado de ventaja (${P.nom} sacó ${x.vA})`, valores: [x.vB] }], resumen: [`${nD} saca ${x.vB}: la ventaja (+1) es para ${x.ventA ? `${may(P.nom)}` : nD}.`] });
+    md({ por: P.por || victima, npc: P.npcR, motivo: 'pelea', grupos: [{ etq: `${nR}: 2 dados, más ${partesR.join(', ')}`, valores: x.rA }], resumen: [`${may(P.nom)}: ${partesBando(x.rA, bR, bV, x.ventA, 0, false, x.jamA).join(' · ')} → total ${x.tA}.`] });
+    md({ por: victima, npc: P.npcV, motivo: 'pelea', grupos: [{ etq: `${nD}: 2 dados, más sus bonos (${listaBonos(bV)}). ${P.nom} lleva ${x.tA}`, valores: x.rB }], resumen: [`${nD}: ${partesBando(x.rB, bV, bR, x.ventB, 0, false, x.jamB).join(' · ')} → total ${x.tB}.`, textoGanaR(r, nD, x.tA, x.tB, P.nom)] });
   }
   P.r = r; P.dado = dadoV;
   return aplicarRayhan(data, e);
 }
-const textoGanaR = (r, nD, tA, tB) => (r.empate ? `Empate a ${tA}.` : `Gana ${r.ganaAtk ? 'Rayhán' : nD}, ${Math.max(tA, tB)} a ${Math.min(tA, tB)}.`);
+const may = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+const textoGanaR = (r, nD, tA, tB, nom = 'Rayhán') => (r.empate ? `Empate a ${tA}.` : `Gana ${r.ganaAtk ? may(nom) : nD}, ${Math.max(tA, tB)} a ${Math.min(tA, tB)}.`);
 function aplicarRayhan(data, e) {
   const P = e.peleaRayhan; e.peleaRayhan = null;
   const r = P.r, V = e.jugadores[P.def], esc = !!P.conEsclavo[P.def], killer = P.por || undefined;
   let gana;
   if (r.empate) {
     gana = 'empate';
-    if (esc) log(e, `Rayhán y el esclavo de pelea de ${V.nombre} empatan: los dos salen heridos y con vida.`, { pid: V.id, aviso: true });
-    else if (V.herido) { log(e, `Empatan, pero ${V.nombre} ya estaba herido: muere.`, { pid: V.id, aviso: true }); eliminar(data, e, V.id, { por: killer, causa: 'Rayhán' }); }
-    else { herir(e, V.id); log(e, `Rayhán y ${V.nombre} empatan: ${V.nombre} queda herido.`, { pid: V.id, aviso: true }); }
+    if (esc) log(e, `${may(P.nom)} y el esclavo de pelea de ${V.nombre} empatan: los dos salen heridos y con vida.`, { pid: V.id, aviso: true });
+    else if (V.herido) { log(e, `Empatan, pero ${V.nombre} ya estaba herido: muere.`, { pid: V.id, aviso: true }); eliminar(data, e, V.id, { por: killer, causa: `${may(P.nom)}` }); }
+    else { herir(e, V.id); log(e, `${may(P.nom)} y ${V.nombre} empatan: ${V.nombre} queda herido.`, { pid: V.id, aviso: true }); }
   } else if (r.ganaAtk) {
     gana = 'rayhan';
     const golpe = r.margen >= GOLPE_DE_GRACIA;
     if (esc) {
       muereEsclavo(data, e, V.id, P.por || V.id);
       if (golpe && P.por) entregarTodo(data, e, P.por, V.id);
-    } else if (golpe || V.herido) { log(e, `${V.nombre} muere a manos de Rayhán${golpe && P.cat !== 'A' ? ` (golpe de gracia: ${P.cat === 'A' ? 'el dado cayó a ' + r.margen + ' del número' : 'ganó por ' + r.margen})` : V.herido && !golpe ? ' (ya estaba herido)' : ''}.`, { pid: V.id, aviso: true }); eliminar(data, e, V.id, { por: killer, causa: 'Rayhán' }); }
-    else { herir(e, V.id, true); log(e, `Rayhán gana${P.cat === 'A' ? ` (el dado cayó a ${r.margen} del número)` : ` por ${r.margen}`}: no alcanza el golpe de gracia. ${V.nombre} queda MAL HERIDO.`, { pid: V.id, aviso: true }); }
+    } else if (golpe || V.herido) { log(e, `${V.nombre} muere a manos de ${P.nom}${golpe && P.cat !== 'A' ? ` (golpe de gracia: ${P.cat === 'A' ? 'el dado cayó a ' + r.margen + ' del número' : 'ganó por ' + r.margen})` : V.herido && !golpe ? ' (ya estaba herido)' : ''}.`, { pid: V.id, aviso: true }); eliminar(data, e, V.id, { por: killer, causa: `${may(P.nom)}` }); }
+    else { herir(e, V.id, true); log(e, `${may(P.nom)} gana${P.cat === 'A' ? ` (el dado cayó a ${r.margen} del número)` : ` por ${r.margen}`}: no alcanza el golpe de gracia. ${V.nombre} queda MAL HERIDO.`, { pid: V.id, aviso: true }); }
   } else {
     gana = 'victima';
-    e.rayhanMuerto = true;
-    log(e, `${V.nombre} vence a Rayhán, que muere: era un esclavo y ya nadie podrá contratarlo.`, { pid: V.id, aviso: true });
+    if (P.queda) { darItem(e, V, P.queda); log(e, `${V.nombre} vence ${esc ? 'con su esclavo de pelea ' : ''}a ${P.nom} y se lo queda: ahora es suyo.`, { pid: V.id, aviso: true }); }      // Zanj: si lo vences, te lo quedas
+    else { e.rayhanMuerto = true; log(e, `${V.nombre} vence a ${P.nom}, que muere: era un esclavo y ya nadie podrá contratarlo.`, { pid: V.id, aviso: true }); }
   }
   const f = P.cont && CONT[P.cont.fn]; if (f) f(data, e, P.cont.args || {}, { gana, dado: P.dado || 1 });
 }

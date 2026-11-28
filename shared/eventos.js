@@ -5,7 +5,7 @@ import {
   pedir, registrar, ofrecerObjetos, HOOK, eliminar, publicarCarta, cartaDatos, ITEMS,
 marcarBuscado,
 enPartida, devolverBurro, viajePorMar, avisoEscorbuto, esRutaMar, rnd, huidaCuentaViaje, } from './base.js';
-import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco } from './pelea.js';
+import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco, peleaRayhan } from './pelea.js';
 import * as NPC from './npc.js';
 import { burroFueraDeZona, etiquetaBurro, destinosBurro } from './objetos.js';
 
@@ -155,7 +155,8 @@ function aplicarHistorico0(data, e, id) {
       for (const d of destinosBurro(data, j).filter((x) => huidaZanj(data).includes(x))) op.unshift({ id: 'burro:' + d, texto: `Huir en tu burro a ${d} (sin tarifa)` });   // Jorge (10 de noviembre)
       op.push({ id: 'quedar', texto: 'Aguantar: -30 noches y sin ingreso este turno' });
       pedir(e, { tipo: 'historico', para: [pid], titulo: 'Rebelión de los Zanj', texto: 'Huye de Iraq o aguanta.', opciones: op, porDefecto: 'quedar', cont: { fn: 'ev.h1', args: {} } });
-    }); break;
+    });
+      zanjFugitivos(data, e); break;
     case 'H2': e.toledo = { ronda: e.ronda }; if (e.cerradas?.['Andalucía'] !== 'siempre') (e.cerradas ||= {})['Andalucía'] = 'toledo';   // Andalucía cerrada hasta Yusuf ibn Tashfín (H23)
       cola(humanosEn(e, ['Andalucía']), (pid) => pedir(e, { tipo: 'historico', para: [pid], titulo: 'Los cristianos toman Toledo', texto: 'Paga 20 dinares a un rey cristiano para quedarte o abandona al-Ándalus.',
       opciones: opcionesToledo(data, e, jug(e, pid)), porDefecto: 'quedar', cont: { fn: 'ev.h2', args: {} } })); break;
@@ -246,6 +247,30 @@ function preguntaEspecias(data, e, pid) {
   pedir(e, { tipo: 'historico', para: [pid], titulo: 'Temporada de especias', texto: 'Puedes comprar hasta 2 fardos a 15 dinares y venderlos en Bagdad por 30 sin impuesto.', modo: 'numero', min: 0, max: Math.min(2, Math.floor(j.dinares / 15)), porDefecto: 0, cont: { fn: 'ev.h17', args: {} } });
 }
 
+// Rebelión de los Zanj, esclavos fugitivos (Jorge, 28 de noviembre): «si no estás en Bagdad ni en Basra, cada jugador se encuentra un
+// esclavo cargador o un esclavo peleador. Depende del dado, impar: peleador, par: cargador. Peleas con él, si lo vences, te lo quedas.
+// Si te gana aplican las reglas de ataque a muerte. Pelear con cargador aplican las reglas de quien pelea sin destreza ni armas para el
+// esclavo [...] el jugador es el defensor siempre.» El aviso «Te ataca un esclavo fugitivo» es la ventana de ese dado (sale antes de que
+// se formen para pelear; durante la pelea no sale nada más). Uno por uno, en orden de turno; Yafar NPC también se lo encuentra.
+export const ZANJ_FUGITIVO = {
+  pelea: { nom: 'un esclavo fugitivo de pelea', bono: 2, partes: ['alfanje +2 (con destreza)'], intro: 'Un esclavo fugitivo de pelea, con alfanje y destreza en alfanje,', queda: 'esclavoPelea', figura: 'EP', arma: 'alfanje', etq: 'Esclavo fugitivo de pelea' },
+  carga: { nom: 'un esclavo fugitivo de carga', bono: 0, partes: ['sin armas ni destreza'], intro: 'Un esclavo fugitivo de carga, sin armas ni destreza,', queda: 'esclavoCarga', figura: 'EC', arma: '', etq: 'Esclavo fugitivo de carga' },
+};
+const zanjAlcanza = (e, pid) => { const j = jug(e, pid); return !!j && !j.eliminado && !j.sacado && !['Bagdad', 'Basra'].includes(j.ciudad); };
+function zanjFugitivos(data, e) {
+  const ids = ordenadoPorTurno(e, enPartida(e).filter((x) => zanjAlcanza(e, x)));
+  zanjSiguiente(data, e, ids);
+}
+function zanjSiguiente(data, e, resto) {
+  const lista = resto.filter((x) => zanjAlcanza(e, x)); if (!lista.length) return;
+  const [pid, ...sig] = lista, j = jug(e, pid), x = dado(e), A = par(x) ? ZANJ_FUGITIVO.carga : ZANJ_FUGITIVO.pelea;
+  mostrarDados(e, { por: pid, npc: !!j.npc, motivo: 'evento', titulo: `¡A ${j.nombre} lo ataca un esclavo fugitivo!`, boton: 'Ver quién te ataca',
+    grupos: [{ etq: `Rebelión de los Zanj: un esclavo fugitivo ataca a ${j.nombre} en ${j.ciudad}. Impar, es un esclavo de pelea; par, uno de carga`, valores: [x] }],
+    resumen: [`¡Un esclavo fugitivo ataca a ${j.nombre}! Sale ${x}: es ${A.nom}, ${A.bono ? 'con alfanje y destreza en alfanje' : 'sin armas ni destreza'}. Si lo vence, se lo queda; si pierde, es un ataque a muerte.`] });
+  log(e, `${A.etq} se planta frente a ${j.nombre} en ${j.ciudad} para pelear.`, { pid, peleaNPC: A.figura, etq: A.etq, armaNPC: A.arma });
+  peleaRayhan(data, e, { por: null, victima: pid, nLog: e.logN, atacante: A, cont: { fn: 'zanj.sig', args: { resto: sig } } });
+}
+registrar('zanj.sig', (data, e, { resto = [] }) => zanjSiguiente(data, e, resto));
 registrar('ev.h1', (data, e, args, resp) => {
   const pid = resp.pid, j = jug(e, pid);
   if (resp.opcion === 'quedar') { j.noches -= 30; (e.mods.sinIngreso ||= {})[pid] = true; log(e, `${j.nombre} aguanta la rebelión: -30 noches.`, { pid }); return; }

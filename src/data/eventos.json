@@ -145,7 +145,7 @@
    "tipo": "historico",
    "nombre": "Rebelión de los Zanj",
    "ciudades": "Bagdad, Basra",
-   "efecto": "Quienes estén en Bagdad o Basra deben huir de Iraq o aguantar. Huir: a una ciudad unida a Bagdad por tierra (no Basra), pagando 20 dinares; si no los tienes, quedas en deuda",
+   "efecto": "Quienes estén en Bagdad o Basra deben huir de Iraq o aguantar. Huir: a una ciudad unida a Bagdad por tierra (no Basra), pagando 20 dinares; si no los tienes, quedas en deuda. A todos los demás los ataca un esclavo fugitivo: tira un dado; impar, de pelea (alfanje y destreza en alfanje); par, de carga (sin armas ni destreza). Tú te defiendes: si lo vences, te lo quedas; si pierdes, es un ataque a muerte",
    "costo": "Huir: 20 dinares (si no los tienes, quedas en deuda). Quedarse: pierde 30 noches y no cobra su ingreso de ese turno",
    "fomenta": "M, P",
    "arte": "hi",
