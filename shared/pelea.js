@@ -647,7 +647,7 @@ function resolverD(data, e) {
 
 // ---------------------------------------------------------------- bonos de la categoría D (regla de la casa, sistema de 2 dados)
 // Cada bando lanza 2 dados con su botón y suma: el arma con la que pelea (alfanje +2, cimitarra +3 o jambiya +1; sin destreza en ella,
-// solo si sacó par en su dado de destreza), la jambiya aparte (+1), herido −1 y los demás bonos (Jorge, 28 nov, 15:55). El arco no suma en el choque: antes se dispara una flecha (5–6 el rival
+// solo si sacó par en su dado de destreza), la jambiya aparte (+1) y los demás bonos (Jorge, 28 nov, 15:55); estar herido no resta (Jorge, 28 nov, 12:29 México). El arco no suma en el choque: antes se dispara una flecha (5–6 el rival
 // queda tocado: −1 y pierde su destreza; 3–4 con el arco entrenado, −1; 1–2 falla; un escudo la para).
 export const BONO_MELEE = { alfanje: 2, cimitarra: 3, jambiya: 1 }, TOPE_ARMAS = 4;
 export const conArco = (data, e, pid, ciudad) => armasUsables(data, e, e.jugadores[pid], ciudad).includes('arco');
@@ -671,7 +671,6 @@ export function bonosCombate(data, e, pid, rol, ciudad, mods = {}, P = null) {
     else if (rol === 'def') { partes.push('jambiya +1 (se defiende)'); total += 1; }
     else jambiyaVent = 1;                                                      // sin destreza y atacando: solo si gana el dado de ventaja
   }
-  if (j.herido) { partes.push('herido −1'); total -= 1; }
   if (mods.flecha) { partes.push(`flecha −${mods.flecha}`); total -= mods.flecha; }
   if (tieneEsp(j, 'K1')) { partes.push('Ejército de Kanmakán +2'); total += 2; usarKanmakan(e, j); }
   if (j.ventajaCombate > 0) { total += 4; j.ventajaCombate--; partes.push('deseo de ifrit +4'); }   // deseo e: +4 en la próxima pelea (Jorge, 21 de noviembre)
