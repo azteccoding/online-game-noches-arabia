@@ -4,7 +4,7 @@ import {
   ok, err, dado, dados, suma, log, nombre, ciudadDe, objDe, activos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, recortarMano, pagar, devolverObjeto,
   publicarCarta, cartaDatos, robar, robarBotin, ITEMS, TESOROS, HOOK, esLibro, valorLibro, valorVino, mostrarDados, consumirObj, info, puedePrincipal, nObjetos, pedir, registrar, eliminar, tarifa, vivos,
 motivoNoSalir, pesoFlechas, ALFORJA, LAMPARA, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
-ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo } from './base.js';
+ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo, alertaRoja } from './base.js';
 // Yeguas de la estepa y caballos mongoles (Jorge, 12 de noviembre). Reto R50 en Samarcanda: de 1 a 3 yeguas a 70 cada una. El mercado de
 // Estambul paga 150 por yegua y cada yegua que llega pone a la venta un caballo mongol (32 dinares) en Estambul. El caballo mongol te lleva
 // a cualquier ciudad, incluida India (Jorge, 21 de noviembre; antes solo entre 5 ciudades y fuera de ellas moría), no termina el turno,
@@ -1110,7 +1110,10 @@ export function caducarKanmakan(data, e, pid) {   // al terminar cada turno de s
   const c = j.mano.find((x) => x.tipo === 'especial' && x.ref === 'K1');
   if (!c || turnosKanmakan(j, c) > 0) return;
   quitarCarta(j, c.uid); e.kanmakan = { dueno: null, usada: true };
-  publicarCarta(e, { id: 'caduca:K1', deck: 'especial', titulo: 'Se disuelve el Ejército de Kanmakán', sub: 'Carta especial', texto: `Pasaron ${TURNOS_KANMAKAN} turnos sin que volvieras a Isfahán: el Ejército de Kanmakán se disuelve.`, arte: 'es' }, j.id, [j.id]);
+  // Jorge (28 nov, 12:45 en México): al disolverse no sale carta, solo un anuncio: rojo para su dueño y gris para los demás.
+  alertaRoja(e, j.id, `Pasaron ${TURNOS_KANMAKAN} turnos sin que volvieras a Isfahán: tu Ejército de Kanmakán se disuelve.`);
+  const para = Object.values(e.jugadores).filter((x) => x.id !== j.id && !x.npc && x.pj).map((x) => x.id);
+  if (para.length) { (e.anuncios ||= []).push({ id: ++e.seq, t: e.ahora, para, texto: `El Ejército de Kanmakán de ${j.nombre} se disuelve.`, tono: 'gris' }); if (e.anuncios.length > 30) e.anuncios.splice(0, e.anuncios.length - 30); }
   log(e, `El Ejército de Kanmakán de ${j.nombre} se disuelve: pasaron ${TURNOS_KANMAKAN} turnos sin que volviera a Isfahán.`, { pid: j.id, aviso: true });
 }
 

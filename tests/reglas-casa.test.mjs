@@ -2145,9 +2145,11 @@ for (let k = 0; k < 6; k++) {
   AD.turnos = t0 + 1; OBJ.caducarKanmakan(data, e, ad); assert.ok(AD.mano.includes(k), 'dura su primer turno');
   AD.extra.isfahanTurno = t0 + 1; assert.equal(OBJ.turnosKanmakan(AD, k), 2, 'pasar por Isfahán lo renueva por 2');
   AD.turnos = t0 + 2; OBJ.caducarKanmakan(data, e, ad); assert.ok(AD.mano.includes(k));
-  AD.turnos = t0 + 3; const h1 = e.historial.length; OBJ.caducarKanmakan(data, e, ad);
+  AD.turnos = t0 + 3; const h1 = e.historial.length, a1 = (e.anuncios || []).length; OBJ.caducarKanmakan(data, e, ad);
   assert.ok(!AD.mano.includes(k), 'sin volver a Isfahán, se disuelve'); assert.ok(e.kanmakan.usada);
-  assert.ok(e.historial.slice(h1).some((h) => /Kanmakán/.test(h.titulo)), 'aviso al disolverse');
+  assert.ok(!e.historial.slice(h1).some((h) => /Kanmakán/.test(h.titulo || '')), 'al disolverse no sale carta (Jorge, 28 nov)');
+  const anK = (e.anuncios || []).slice(a1);
+  assert.ok(anK.some((x) => x.tono === 'rojo' && x.para.includes(ad) && /Kanmakán se disuelve/.test(x.texto)), 'anuncio rojo para su dueño');
 }
 
 // Jorge (10 de noviembre): varios animales a la vez, también del mismo tipo; cada uno con su vida y su costo; se elige con cuál viajar.
