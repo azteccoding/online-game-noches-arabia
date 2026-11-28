@@ -3946,6 +3946,8 @@ console.log('reglas de la casa OK');
   const e = g.e, [anis, adi] = g.ids;
   assert.ok(e.jugadores[anis].mano.some((c) => c.ref === 'OB42' && c.tipo === 'objeto'), 'Anís empieza con un Disfraz de mendigo');
   assert.ok(!e.jugadores[anis].extra.idiomas?.length, 'Anís no empieza con idiomas');
+  { const lazos = e.jugadores[anis].mano.filter((c) => c.ref === 'OB05' && c.tipo === 'objeto'); assert.equal(lazos.length, 1, 'Anís empieza con un Lazo de camellero en el iqal (Jorge, 28 de noviembre)'); assert.ok(!e.jugadores[adi].mano.some((c) => c.ref === 'OB05'), 'los demás no'); }
+  { const { OBJ_SIN_PESO } = await import('../shared/base.js'); assert.ok(OBJ_SIN_PESO.includes('OB05'), 'el lazo no pesa'); }
   assert.equal(e.stock.OB42, 12, 'los 12 de los bazares siguen'); assert.ok(Object.values(e.stockCiudad.OB42).every((n) => n === 1));
   const giralda = (pid) => { const j = e.jugadores[pid]; j.ciudad = 'Andalucía'; turnoDe(e, pid, 'Andalucía'); e.turno.fase = 'acciones'; j.herido = false; const r = g.act(pid, { t: 'reto', id: 'R26' }); e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; e.pelea = null; return r; };
   assert.ok(giralda(anis).ok); assert.ok(giralda(anis).ok, 'Anís lo repite'); assert.ok(giralda(anis).ok, 'y otra vez');

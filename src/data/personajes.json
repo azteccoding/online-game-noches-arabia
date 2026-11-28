@@ -98,12 +98,12 @@
    },
    "arma": [],
    "cartasInicio": ["dadosPersia"],
-   "objetosInicio": ["OB42"],
+   "objetosInicio": ["OB42", "OB05"],
    "destreza": false,
    "habilidades": [
     "Dados de Persia: empieza con esta carta. Una vez por ronda, si lo atacan, con 5 o 6 escapa por la ventana y el agresor pierde su acción. La puede vender a otro jugador al precio que quieran o al bazar de la ciudad por 30 dinares (el bazar la revende en 60 y todos se enteran dónde).",
     "Si mata a Jamil, cada uno de los demás jugadores le paga 8 dinares y gana 60 noches.",
-    "Empieza además con un Disfraz de mendigo.",
+    "Empieza además con un Disfraz de mendigo y con un Lazo de camellero, que lleva en el iqal (el cordón que sujeta su tocado).",
     "Puede repetir el reto «Acostarse con Zein en la Giralda» (R26) las veces que quiera."
    ],
    "limite": "Sin armas ni destreza al inicio.",
