@@ -28,6 +28,10 @@ const CARGADOR = { k: 'cargador', con: 'conCargador', pend: 'cargadorPend', id: 
 // Esclavas abisinias (Jorge, 28 de noviembre): cada esclava que lleva su amo es un monito (la 1, EA1, o la 2, EA2, según le tocó al
 // comprarla). No pelean. En la ciudad van del otro costado del amo que los esclavos, en fila hacia atrás; de viaje, detrás de todos.
 const ESCLAVAS_F = [0, 1, 2, 3].map((i) => ({ k: 'esclava' + i, con: 'conEsclava' + i, pend: 'esclava' + i + 'Pend', id: 'EA1', que: 'esclava abisinia', n: i }));
+// Los esclavos de más (Jorge, 28 de noviembre: «tantos monitos como esclavos tengas»): del segundo en adelante, de pelea (EP) o de
+// carga (EC). Van junto a los primeros y no pelean en la animación.
+const MAS_F = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ k: 'mas' + i, con: 'conMas' + i, pend: 'mas' + i + 'Pend', id: 'EC', que: 'esclavo', m: i }));
+const ACOMPANANTES = [...ESCLAVAS_F, ...MAS_F];
 
 // personajes: { id: { id, nombre, arma, … } } · recursos.figuras: { id: { atlas: URL, datos } } · flota: la de crearFlota (o null)
 // Velocidad de giro del monito propio, en radianes por segundo: la vuelta entera al tocarlo (unos 2 segundos) y las vueltas con el acercamiento máximo (una cada 3 segundos)
@@ -77,7 +81,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     fichas.push(f); return f;
   }
   function quitar(f) {
-    f.fuera = true; if (f.viaje) terminarViaje(f, false); ponerTransporte(f, null); soltarLaud(f); quitarEsclavo(f); quitarEsclavo(f, CARGADOR); for (const A of ESCLAVAS_F) quitarEsclavo(f, A);
+    f.fuera = true; if (f.viaje) terminarViaje(f, false); ponerTransporte(f, null); soltarLaud(f); quitarEsclavo(f); quitarEsclavo(f, CARGADOR); for (const A of ACOMPANANTES) quitarEsclavo(f, A);
     const o = f.ciudad ? tablero.ciudades.get(f.ciudad).ocupantes : null; if (o) { const q = o.indexOf(f.ranura); if (q >= 0) o.splice(q, 1); }
     escena.remove(f.nodo); f.fig?.destruir(); for (const m of [f.sombra, f.aro, f.onda, f.blanco]) m.material.dispose();
     blancos.splice(blancos.indexOf(f.blanco), 1); fichas.splice(fichas.indexOf(f), 1); fichas.forEach((x, i) => { x.indice = i; });
@@ -152,6 +156,29 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     cambios = true;
   }
 
+  // Los esclavos de más: en la ciudad, del lado de los primeros y más afuera, en diagonal hacia atrás; de viaje, en fila detrás de
+  // su amo, alternando de costado; en la alfombra y en el dhow, más atrás todavía.
+  function sitioMas(f, s, i, v, n) {
+    const o = sitio;
+    if (!v) {
+      const c = tablero.ciudades.get(f.ciudad), r = c.ranuras[f.ranura], lado = Math.sign(r.x) || 1;
+      o.x = c.pos.x + (r.x + lado * (CARG_LADO + 0.36 * (i + 1))) * s; o.z = c.pos.z + (r.z - CARG_ATRAS - 0.16 * (i + 1)) * s; o.giro = 0; o.ritmo = 5; return o;
+    }
+    const sn = Math.sin(f.giro), cs = Math.cos(f.giro), tr = v.tramos[v.i];
+    o.giro = f.giro;
+    if (tr?.tipo === 'vuelo' && (f.mont > 0.02 || tr.fase === 'despegar' || tr.fase === 'volar' || tr.fase === 'descender')) {
+      const k = 0.36 + 0.3 * (i + 5);
+      o.x = n.x - sn * k * s; o.z = n.z - cs * k * s; o.y = n.y + f.cuerpo.position.y; o.ritmo = 30; o.montar = f.mont; o.cab = f.cuerpo.rotation.x; o.lad = f.cuerpo.rotation.z; return o;
+    }
+    if (tr?.tipo === 'barco' && tr.fase !== 'esperar') {
+      const k = -2.3 - 0.36 * i;
+      o.x = n.x + sn * k * s; o.z = n.z + cs * k * s; o.y = n.y + f.cuerpo.position.y; o.ritmo = 16;
+      if (v.enBarco) { const b = tr.barco.modelo.grupo.rotation; o.cab = b.x; o.lad = b.z; }
+      return o;
+    }
+    const atras = (v.cabestro ? 1.4 : 0.95) + 0.42 * i, alLado = (i % 2 ? 0.5 : -0.5) * (v.lado0 || 1);
+    o.x = n.x - sn * atras * s + cs * alLado * s; o.z = n.z - cs * atras * s - sn * alLado * s; o.ritmo = 6; return o;
+  }
   // --- Esclavo peleador: aparece junto a su amo (crece de la nada, con un poco de polvo) y desaparece igual. Si el amo va de
   // viaje, el cambio se aplica al llegar; si está en una pelea, espera a que termine.
   // A: cuál de los dos acompañantes (PELEADOR, que es lo que se entiende si no se dice, o CARGADOR). Cada uno va en su campo de la
@@ -184,6 +211,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     // el cargador: si va solo toma el sitio que tendría el peleador; si van los dos, se lo deja y toma el siguiente
     const carga = A === CARGADOR, conPeleador = carga && !!f.esclavo && !f.esclavo.sale;
     if (A.n !== undefined) return sitioEsclava(f, s, A.n, v, n);
+    if (A.m !== undefined) return sitioMas(f, s, A.m, v, n);
     if (!v) {      // en la ciudad: un paso detrás de su amo y hacia fuera (el animal, si hay, queda más afuera); el cargador, igual, o más afuera y atrás si ahí está el peleador
       const c = tablero.ciudades.get(f.ciudad), r = c.ranuras[f.ranura], lado = Math.sign(r.x) || 1;
       o.x = c.pos.x + (r.x + lado * (conPeleador ? CARG_LADO : ESC_LADO)) * s; o.z = c.pos.z + (r.z - (conPeleador ? CARG_ATRAS : ESC_ATRAS)) * s; o.giro = 0; o.ritmo = 5; return o;
@@ -287,6 +315,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (j.esclavo !== undefined) ponerEsclavo(f, j.esclavo);
     if (j.cargador !== undefined) ponerEsclavo(f, j.cargador, CARGADOR);
     if (j.esclavas !== undefined) { const l = String(j.esclavas || '').split(',').filter(Boolean); ESCLAVAS_F.forEach((A, i) => ponerEsclavo(f, l[i] ? 'EA' + l[i] : false, A)); }      // esclavas: '1,2' = la 1 y la 2
+    if (j.esclavosMas !== undefined) { const l = String(j.esclavosMas || '').split(',').filter(Boolean); MAS_F.forEach((A, i) => ponerEsclavo(f, l[i] || false, A)); }      // 'EP,EC' = uno de pelea y uno de carga más
     if (j.ciudad && (nuevo || (j.ciudad !== f.ciudad && !f.viaje))) colocar(f, j.ciudad);
     cambios = true; return p;
   }
@@ -359,7 +388,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     if (f.transportePend !== undefined) { const t = f.transportePend; delete f.transportePend; if (!f.fuera) ponerTransporte(f, t); }
     if (f.esclavoPend !== undefined) { const e = f.esclavoPend; delete f.esclavoPend; if (!f.fuera) ponerEsclavo(f, e); }
     if (f.cargadorPend !== undefined) { const e = f.cargadorPend; delete f.cargadorPend; if (!f.fuera) ponerEsclavo(f, e, CARGADOR); }
-    for (const A of ESCLAVAS_F) if (f[A.pend] !== undefined) { const e = f[A.pend]; delete f[A.pend]; if (!f.fuera) ponerEsclavo(f, e, A); }
+    for (const A of ACOMPANANTES) if (f[A.pend] !== undefined) { const e = f[A.pend]; delete f[A.pend]; if (!f.fuera) ponerEsclavo(f, e, A); }
     if (avisar) { sonido?.tocar('ficha-llegada', 0.9); v.alLlegar?.(f, v.destino); }
   }
 
@@ -554,7 +583,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
         if (M && !esAlf) situarAnimal(f, t, s, dt);
         if (f.esclavo) situarEsclavo(f, t, s, dt);
         if (f.cargador) situarEsclavo(f, t, s, dt, CARGADOR);      // el cargador no pelea: se queda en su sitio
-        for (const A of ESCLAVAS_F) if (f[A.k]) situarEsclavo(f, t, s, dt, A);      // las esclavas tampoco
+        for (const A of ACOMPANANTES) if (f[A.k]) situarEsclavo(f, t, s, dt, A);      // las esclavas y los esclavos de más tampoco
         continue;
       }
       let alto = 0, cabeceo = 0, ladeo = 0, estY = 1, estX = 1;
@@ -588,7 +617,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
       f.cuerpo.scale.set(estX * s, estY * s, estX * s);
       if (f.esclavo) situarEsclavo(f, t, s, dt);
       if (f.cargador) situarEsclavo(f, t, s, dt, CARGADOR);
-      for (const A of ESCLAVAS_F) if (f[A.k]) situarEsclavo(f, t, s, dt, A);
+      for (const A of ACOMPANANTES) if (f[A.k]) situarEsclavo(f, t, s, dt, A);
       f.sombra.visible = !f.viaje?.enBarco; f.sombra.scale.setScalar(0.8 * s * (1 - Math.min(0.45, alto * 0.7)));
       f.sombra.material.opacity = 0.85 * (1 - Math.min(0.5, alto * 0.9));
       f.aro.visible = f.nivel > 0.01 && !f.viaje?.enBarco; f.aro.material.opacity = f.nivel * (0.85 + 0.15 * Math.sin(t * 3.2)); f.aro.rotation.y = -t * 0.8; f.aro.scale.setScalar((1.0 + 0.12 * f.nivel) * s);

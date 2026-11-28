@@ -17,14 +17,15 @@ const IFRIT_MAX_MS = 9000;   // si la animación no terminara, la carta del geni
 function fichasDe(jugadores, e3d, turnoPid) {
   // Jorge (28 de noviembre, BUG5): el esposo de Zein (Ira del cornudo, la Giralda) sale en el tablero mientras duran los dados de su
   // pelea, en la ciudad de quien pelea con él; luego se va (con la cola de animaciones, para no cortar el choque).
-  const P = e3d?.pelea, rival = P?.figura && P.activa && jugadores[P.def] ? [{ id: P.atk, nombre: P.nombre || 'NPC', personaje: P.figura, color: '#7a1e1e', ciudad: P.ciudad || jugadores[P.def].ciudad, arma: P.armaNPC || '', desde: P.desde || null, escudo: false, transporte: null, silla: false, alforja: false, turno: false, esclavo: false, cargador: false, viajeN: 0, medio: null, laudN: 0, laudTexto: '', laudCallado: false, laudPieza: 1 }] : [];
+  const P = e3d?.pelea, rival = P?.figura && P.activa && jugadores[P.def] ? [{ id: P.atk, nombre: P.nombre || 'NPC', personaje: P.figura, color: '#7a1e1e', ciudad: P.ciudad || jugadores[P.def].ciudad, arma: P.armaNPC || '', desde: P.desde || null, escudo: false, transporte: null, silla: false, alforja: false, turno: false, esclavo: false, cargador: false, esclavosMas: '', viajeN: 0, medio: null, laudN: 0, laudTexto: '', laudCallado: false, laudPieza: 1 }] : [];
   return Object.values(jugadores).filter((j) => j.pj && !j.eliminado && !j.sacado).map((j) => ({
     id: j.id, nombre: j.nombre, personaje: j.pj, color: COLORES_PJ[j.pj] || '#b3202a', ciudad: j.ciudad,
     arma: e3d?.jugadores?.[j.id]?.arma || '', escudo: !!e3d?.jugadores?.[j.id]?.escudo, transporte: e3d?.jugadores?.[j.id]?.transporte || null, turno: j.id === turnoPid,
     silla: !!e3d?.jugadores?.[j.id]?.silla, alforja: !!e3d?.jugadores?.[j.id]?.alforja,      // arreos puestos en el caballo y el camello (28 de noviembre)
     esclavo: !!e3d?.jugadores?.[j.id]?.esclavo,      // lo acompaña el monito del esclavo peleador (27 de noviembre)
     cargador: !!e3d?.jugadores?.[j.id]?.cargador,    // y el del esclavo cargador, con su cesta (no pelea)
-    esclavas: e3d?.jugadores?.[j.id]?.esclavas || '',   // y los de sus esclavas abisinias ('1,2'), que no pelean (28 de noviembre)
+    esclavas: e3d?.jugadores?.[j.id]?.esclavas || '',
+    esclavosMas: e3d?.jugadores?.[j.id]?.esclavosMas || '',   // un monito por cada esclavo más de pelea o de carga (28 de noviembre)   // y los de sus esclavas abisinias ('1,2'), que no pelean (28 de noviembre)
     viajeN: e3d?.jugadores?.[j.id]?.viaje?.n || 0, medio: e3d?.jugadores?.[j.id]?.viaje?.medio || null,
     laudN: e3d?.jugadores?.[j.id]?.laud?.n || 0, laudTexto: e3d?.jugadores?.[j.id]?.laud?.texto || '', laudCallado: !!e3d?.jugadores?.[j.id]?.laud?.callado, laudPieza: e3d?.jugadores?.[j.id]?.laud?.pieza || 1,
   })).concat(rival);
@@ -90,7 +91,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
       if (!a && f.desde && f.desde !== f.ciudad) { viajeDe(f.id, (e) => Promise.resolve(e.ponerJugador({ ...limpio(f), ciudad: f.desde })).then(() => (e.camino(f.desde, f.ciudad)?.length ? e.viajar(f.id, f.ciudad, { llevar: true, seguir: false }) : e.actualizarJugador(f.id, { ciudad: f.ciudad })))); continue; }
       if (!a) { viajeDe(f.id, (e) => e.ponerJugador(limpio(f))); continue; }   // ficha nueva (antes actualizarJugador, que solo cambia una que ya está)
       const cambios = {};
-      for (const k of ['nombre', 'personaje', 'color', 'arma', 'escudo', 'transporte', 'silla', 'alforja', 'esclavo', 'cargador', 'esclavas', 'turno']) if (a[k] !== f[k]) cambios[k] = f[k];
+      for (const k of ['nombre', 'personaje', 'color', 'arma', 'escudo', 'transporte', 'silla', 'alforja', 'esclavo', 'cargador', 'esclavas', 'esclavosMas', 'turno']) if (a[k] !== f[k]) cambios[k] = f[k];
       if (Object.keys(cambios).length) viajeDe(f.id, (e) => e.actualizarJugador(f.id, cambios));
       if (a.ciudad !== f.ciudad) {
         const medio = f.viajeN !== a.viajeN ? f.medio : null;                   // con su animal o su alfombra; si no, a pie (o en dhow por mar)

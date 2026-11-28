@@ -54,6 +54,9 @@ export function vista3d(data, e) {
     jugadores[id] = { arma: armaVisible(j), armaPelea: deAtaque[0] || '', arco: u.includes('arco'),
       esclavo, esclavoArma: esclavo && deAtaque.includes('alfanje') ? 'alfanje' : '',   // 11.3 (Jorge, 28 de noviembre): el esclavo lleva alfanje o nada
       cargador: nEsclavos(j, 'esclavoCarga') > 0,
+      // Jorge (28 de noviembre): «deberían salir tantos monitos como esclavos tengas». esclavosMas: los que van además del primer
+      // peleador y del primer cargador ('EP,EC,EC' = uno de pelea y dos de carga más); estos no pelean en la animación.
+      esclavosMas: [...Array(Math.max(0, nEsclavos(j, 'esclavoPelea') - 1)).fill('EP'), ...Array(Math.max(0, nEsclavos(j, 'esclavoCarga') - 1)).fill('EC')].join(','),
       // esclavas abisinias (Jorge, 28 de noviembre): cuál monito acompaña a cada una ('1,2' = la 1 y la 2); no pelean
       esclavas: j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclava').map((c) => c.extra?.fig === 2 ? 2 : 1).join(','),
       escudo: !!tieneObj(j, 'OB04'),      // el escudo de cuero va a la vista (Jorge, 12 de noviembre: lo ven su dueño y los demás)
