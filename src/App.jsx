@@ -162,6 +162,14 @@ function Juego({ lienzo }) {
     const sinEspacio = (ev) => { if (ev.key !== ' ' && ev.code !== 'Space') return false; const t = ev.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return false; ev.preventDefault(); return true; };
     const tecla = (ev) => {
       const espacio = sinEspacio(ev);
+      // Jorge (28 de noviembre): en Acciones, Ctrl + Shift + Enter abre (o cierra) los detalles de la fila marcada con Shift + flechas.
+      if (ev.ctrlKey && ev.shiftKey && ev.key === 'Enter' && !ev.metaKey && !ev.altKey) {
+        const f = document.querySelector('.fila-marcada'), t = ev.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+        const d = f && f.isConnected && f.offsetParent && [...f.querySelectorAll('button')].find((x) => /^(Detalles|Menos)$/.test(x.textContent.trim()));
+        if (d) { ev.preventDefault(); ev.stopImmediatePropagation(); if (!ev.repeat) d.click(); }
+        return;
+      }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const t = ev.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
       const e = leer().estado; if (!e || e.fase === 'lobby') return;
@@ -177,6 +185,17 @@ function Juego({ lienzo }) {
         ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.repeat) return;
         const b = document.querySelector(`.tablero3d button[aria-label="Girar a la ${ev.key === 'ArrowLeft' ? 'izquierda' : 'derecha'}"]`); if (b) b.click();
         return;
+      }
+      // Jorge (28 de noviembre): en el Bazar, Shift + flecha derecha pasa a la pestaña de la derecha (Comprar → Vender → Tratos) y
+      // Shift + flecha izquierda a la de la izquierda, si la hay. La cámara no se mueve.
+      if (ev.shiftKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+        const tabs = [...document.querySelectorAll('.hoja-modal[aria-label="Bazar"] [role="tablist"] [role="tab"]')].filter((x) => x.offsetParent);
+        if (tabs.length) {
+          ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.repeat) return;
+          const i = tabs.findIndex((x) => x.getAttribute('aria-selected') === 'true'), sig = tabs[i + (ev.key === 'ArrowRight' ? 1 : -1)];
+          if (sig) { document.querySelectorAll('.fila-marcada').forEach((x) => x.classList.remove('fila-marcada')); sig.click(); }
+          return;
+        }
       }
       if (ev.code === 'KeyX' || String(ev.key || '').toLowerCase() === 'x') { if (!ev.repeat) { xAbajo = true; xUsada = false; } return; }
       if (ev.repeat) return;
