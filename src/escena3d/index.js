@@ -269,7 +269,9 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   // --- Dados: una tirada tras otra (si llega otra mientras ruedan, espera su turno)
   let colaDados = Promise.resolve(), previaDados = null, relojVuelta = 0, formacion = null;
   function tirar(pedido = {}) {
-    const conCamara = pedido.camara !== false; alDia();
+    // Jorge (28 de noviembre): «que se tiren los dados nunca lleva la cámara hacia ellos, se queda donde está». Los dados ya caen en un
+    // claro cerca de donde mira la cámara (dadosMapa.js elegirZona); solo quien pida { camara: true } la mueve.
+    const conCamara = pedido.camara === true; alDia();
     return new Promise((ok, mal) => {
       let lanzado;
       try { lanzado = dados.lanzar(pedido, (res, err) => { if (err) return mal(err); if (conCamara) relojVuelta = setTimeout(() => { const p = previaDados; previaDados = null; if (p && !camara.tocado && !camara.enVuelo && !destruida) camara.volar(p, 1.25); }, 1900); ok(pedido.grupos ? res : res[0]); }); } catch (e) { return mal(e); }
