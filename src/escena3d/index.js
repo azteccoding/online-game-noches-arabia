@@ -195,7 +195,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   let t = 0, reloj = 0, cuadros = 0, raf = 0, pausaManual = false, oculto = typeof document !== 'undefined' && document.hidden, fueraDeVista = false, medio = 0, muestras = 0, enfriar = 3;
   let atenuada = false, ultimoDibujo = 0, sombraSucia = true, conIfrit = false, relojFondo = 0;
   const corriendo = () => !destruida && !pausaManual && !oculto && !fueraDeVista && !sinContexto;
-  const enMovimiento = () => ronda.enCurso || pelea.activa || asesinos.activo || ifrit.activo || dados.estado !== 'quieto' || camara.enVuelo || fichas.fichas.some((f) => f.viaje || f.laud);
+  const enMovimiento = () => ronda.enCurso || pelea.activa || asesinos.activo || ifrit.activo || dados.estado !== 'quieto' || camara.enVuelo || camara.mirando || fichas.fichas.some((f) => f.viaje || f.laud);
   function pedirCuadro() {
     if (destruida) return;
     if (corriendo()) { if (relojFondo) { clearInterval(relojFondo); relojFondo = 0; sonido.fondo(false); } if (!raf) raf = requestAnimationFrame(cuadro); }

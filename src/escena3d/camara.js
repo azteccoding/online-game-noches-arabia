@@ -25,7 +25,8 @@ export function crearCamara(el) {
   const P_DIST = 1.0, P_ALTO = 0.12, P_PITCH = 0.34, P_FOV = 64;
   const camR = new THREE.PerspectiveCamera(FOV, 1, 0.05, 2500); camR.userData.nadir = 0;
   let figuras = null, conPintura = null; const foco = new THREE.Vector3(), dirN = new THREE.Vector3(), posN = new THREE.Vector3();
-  let dLejos = 40, dPrevia = null, inclinar = 0;
+  let dLejos = 40, dPrevia = null, inclinar = 0, cielo = 0, cieloMeta = 0;      // cielo: cuánto se alza la mirada con Shift + W (0 a 1)
+  const CIELO_PITCH = 0.36;      // hasta dónde se alza: unos 20 grados sobre el horizonte (abajo asoma la ciudad lejana)
   // A pie de calle la cámara sube a la altura de los ojos de las figuras (si no, les cortaría la cabeza): se suma al final de cada cuadro.
   const ALZA = 0.85; let alza = 0;
   const alzaDe = (pol) => ALZA * clamp((pol - 0.85) / (POL_CERCA - 0.85), 0, 1) ** 2;
@@ -65,6 +66,10 @@ export function crearCamara(el) {
       if (ev.shiftKey && filasDeMenu().length) { flechas.clear(); return; }   // con un menú abierto, Shift + flechas es suyo
       ev.preventDefault(); rapido = ev.shiftKey; if (!flechas.has(ev.key)) interrumpir(); flechas.add(ev.key); return;
     }
+    // Jorge (28 de noviembre): «con Shift + W se puede ver el cielo, con Shift + S se puede ver el atrás de ti». Shift + W alza la
+    // mirada al cielo (otra vez Shift + W, o mover la cámara, la regresa); Shift + S da media vuelta a la cámara.
+    if (ev.shiftKey && ev.code === 'KeyW') { ev.preventDefault(); cieloMeta = cieloMeta ? 0 : 1; return; }
+    if (ev.shiftKey && ev.code === 'KeyS') { ev.preventDefault(); cieloMeta = 0; girar(4); return; }
     if (ev.key === '+' || ev.code === 'NumpadAdd') { ev.preventDefault(); zoomTecla(0.8); }
     else if (ev.key === '-' || ev.code === 'NumpadSubtract') { ev.preventDefault(); zoomTecla(1.25); }
   };
@@ -103,7 +108,7 @@ export function crearCamara(el) {
   ctl.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
   ctl.minPolarAngle = 0.1; ctl.maxPolarAngle = 1.43; ctl.minDistance = D_NADIR; ctl.maxDistance = 120;
   ctl.addEventListener('start', () => { interrumpir(); dMeta = null; });
-  function interrumpir() { if (vuelo) { const f = vuelo.alInterrumpir; vuelo = null; f?.(); } compas = null; tocado = true; enGeneral = false; }
+  function interrumpir() { cieloMeta = 0; if (vuelo) { const f = vuelo.alInterrumpir; vuelo = null; f?.(); } compas = null; tocado = true; enGeneral = false; }
 
   const LIM = { x: ANCHO / 2 + 0.8, z0: BANDEJA.z - BANDEJA.h / 2, z1: ALTO / 2 + 0.8 };
   const limitar = (t) => { t.x = clamp(t.x, -LIM.x, LIM.x); t.z = clamp(t.z, LIM.z0, LIM.z1); t.y = 0; };
@@ -134,6 +139,7 @@ export function crearCamara(el) {
   function vistaDados(az = 0) { const p = { x: BANDEJA.x, z: BANDEJA.z + 0.3, pol: 0.66, az: clamp(az, -0.5, 0.5) }; p.d = Math.max(10, distanciaParaVer(PUNTOS_DADOS, p, 0.8)); return p; }
 
   function volar(a, dur = 1.4, { curva = suaveCubo, alTerminar, alInterrumpir } = {}) {
+    cieloMeta = 0;
     const de = leer(); let daz = a.az - de.az; daz = Math.atan2(Math.sin(daz), Math.cos(daz));
     dMeta = null; compas = null; enGeneral = false;
     vuelo = { de, a: { ...a, az: de.az + daz }, t: 0, dur, curva, alTerminar, alInterrumpir };
@@ -213,8 +219,18 @@ export function crearCamara(el) {
     if (c.reverso && k < -0.3) return -1;
     return 0;
   }
-  // Copia la cámara lógica en la de pintar y, si toca, aplica la vista nadir.
-  function pintar(dt = 0) {
+  // Copia la cámara lógica en la de pintar y, si toca, aplica la vista nadir; luego, si se pidió con Shift + W, alza la mirada al cielo.
+  function pintar(dt = 0) { pintarBase(dt); mirarCielo(dt); }
+  const dirC = new THREE.Vector3();
+  function mirarCielo(dt) {
+    if (dt > 0) { cielo += (cieloMeta - cielo) * (1 - Math.exp(-dt * 4)); if (Math.abs(cielo - cieloMeta) < 0.002) cielo = cieloMeta; }
+    if (cielo <= 0.001) return;
+    camR.getWorldDirection(dirC); const pitch0 = Math.asin(clamp(dirC.y, -1, 1));
+    dirC.setY(0); if (dirC.lengthSq() < 1e-6) { const az = leer().az; dirC.set(-Math.sin(az), 0, -Math.cos(az)); } dirC.normalize();
+    const s = cielo * cielo * (3 - 2 * cielo), p = pitch0 + (CIELO_PITCH - pitch0) * s;
+    v2.set(dirC.x * Math.cos(p), Math.sin(p), dirC.z * Math.cos(p)).add(camR.position); camR.lookAt(v2);
+  }
+  function pintarBase(dt = 0) {
     camR.copy(cam, false); camR.near = 0.05;
     const dAct = leer().d, fig = vuelo ? null : figuraCercana();
     ladoN = ladoA(fig); const deFrente = ladoN !== 0;   // solo personajes con versión nadir de ese lado (nadir-<id>.webp / nadir-<id>-r.webp)
@@ -249,5 +265,5 @@ export function crearCamara(el) {
   function girar(pasos) { const p = leer(); volar({ ...p, az: p.az + pasos * (Math.PI / 4) }, 0.7, { curva: suaveSal }); }
 
   function destruir() { el.removeEventListener('wheel', alRodar); el.removeEventListener('pointerdown', alBajar); window.removeEventListener('pointerup', alSubir); window.removeEventListener('pointercancel', alSubir); for (const g of ['gesturestart', 'gesturechange']) document.removeEventListener(g, sinZoomPagina, { passive: false }); window.removeEventListener('keydown', alTecla); window.removeEventListener('keyup', alSoltar); window.removeEventListener('blur', alPerderFoco); ctl.dispose(); }
-  return { destruir, cam: camR, camLogica: cam, dCalle: D_CERCA, set figuras(f) { figuras = f; }, set conPintura(f) { conPintura = f; }, ctl, leer, poner, polDe, volar, acompanar, enPantalla, vistaGeneral, vistaDados, encuadre, temblor, redimensionar, actualizar, girar, interrumpir, puntoSuelo, get enVuelo() { return !!vuelo; }, get tocado() { return tocado; }, set tocado(v) { tocado = v; }, get enGeneral() { return enGeneral; }, set enGeneral(v) { enGeneral = v; } };
+  return { destruir, cam: camR, camLogica: cam, dCalle: D_CERCA, set figuras(f) { figuras = f; }, set conPintura(f) { conPintura = f; }, ctl, leer, poner, polDe, volar, acompanar, enPantalla, vistaGeneral, vistaDados, encuadre, temblor, redimensionar, actualizar, girar, interrumpir, puntoSuelo, get enVuelo() { return !!vuelo; }, get cielo() { return cielo; }, get mirando() { return cielo !== cieloMeta; }, get tocado() { return tocado; }, set tocado(v) { tocado = v; }, get enGeneral() { return enGeneral; }, set enGeneral(v) { enGeneral = v; } };
 }
