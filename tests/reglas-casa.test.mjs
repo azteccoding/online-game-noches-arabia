@@ -5362,25 +5362,26 @@ console.log('reglas de la casa OK');
   { const r = g.act(a, { t: 'viajar', destino: 'Basra' }); assert.ok(r.ok, r.error); } limpiar(e);
   assert.equal(BASE.deudaDe(A, 'R67')?.monto, 60, 'al salir de Bagdad no se cobra nada');
   A.dinares = 64;
-  const op = vistaDe(e, a).acciones.find((x) => x.k === 'reto' && x.id === 'R67' && x.sub === 'comprar'); assert.ok(op && !op.bloqueado, 'botón de comprar en Basra');
-  assert.ok(g.act(a, { t: 'reto', id: 'R67', sub: 'comprar' }).ok); assert.equal(e.pend.max, 4, 'con 64 alcanzan 4');
-  g.act(a, { t: 'decidir', id: e.pend.id, numero: 4 }); limpiar(e);
-  assert.equal(A.mano.filter((c) => c.ref === 'esclavoSamarra').length, 4); assert.equal(A.dinares, 4);
+  // Jorge (28 nov): se compran esclavos de carga en el Bazar (también en Basra); cuentan los que ya lleves
+  assert.ok(!vistaDe(e, a).acciones.some((x) => x.k === 'reto' && x.id === 'R67' && x.sub === 'comprar'), 'ya no hay botón propio');
+  darItem(e, A, 'esclavoCarga');      // uno que ya llevaba
+  for (let k = 0; k < 3; k++) { const o = Object.values(e.jugadores).find((x) => x.id !== a && x.pj); turnoDe(e, o.id, o.ciudad); const r = g.act(a, { t: 'comprar', ref: 'esclavoCarga' }); assert.ok(r.ok, r.error); }
+  limpiar(e); assert.equal(A.mano.filter((c) => c.ref === 'esclavoCarga').length, 4); assert.equal(A.dinares, 19);
   assert.equal(BASE.nCarga(A), 0, 'los esclavos no pesan');
   // siguiente turno: los lleva a Bagdad; se cobra la deuda y le pagan 30 por esclavo y 40 noches
   A.turnos++; turnoDe(e, a, 'Basra'); e.turno.fase = 'acciones'; A.ciudadPrevia = 'Bagdad';
   const n0 = A.noches, p0 = BASE.tarifa(data, e, A, 'Basra', 'Bagdad');
   assert.ok(g.act(a, { t: 'viajar', destino: 'Bagdad' }).ok);
-  assert.equal(A.dinares, 4 - p0 - 60 + 120, 'paga 60 y cobra 120'); assert.equal(A.noches - n0, 40);
+  assert.equal(A.dinares, 19 - p0 - 60 + 120, 'paga 60 y cobra 120'); assert.equal(A.noches - n0, 40);
   assert.ok(!BASE.deudaDe(A, 'R67') && !A.misiones.some((x) => x.id === 'R67') && A.retosHechos.includes('R67'));
-  assert.ok(!A.mano.some((c) => c.ref === 'esclavoSamarra'), 'entrega los esclavos');
+  assert.ok(!A.mano.some((c) => c.ref === 'esclavoCarga'), 'entrega los esclavos');
   limpiar(e); A.ciudad = 'Basra'; turnoDe(e, a, 'Basra'); e.turno.fase = 'acciones';
   assert.ok(!g.act(a, { t: 'reto', id: 'R67' }).ok, 'una vez por jugador');
   // si gastó el préstamo y no le alcanza la deuda: le pagan los esclavos, paga y queda en negativo (cuenta como pagada) y gana las noches (Jorge)
   { const h2 = partida(['4', '7']); h2.act(h2.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(h2.iniciar().ok);
     const f2 = h2.e, [c] = h2.ids, C = f2.jugadores[c];
     C.ciudad = 'Bagdad'; C.mano = []; C.misiones.push({ id: 'R67', fase: 'compra', limite: C.turnos + 1 }); BASE.contraerDeuda(f2, c, { ciudad: 'Bagdad', monto: 60, reto: 'R67' });
-    darItem(f2, C, 'esclavoSamarra'); darItem(f2, C, 'esclavoSamarra'); C.dinares = -5; const nn = C.noches;
+    darItem(f2, C, 'esclavoCarga'); darItem(f2, C, 'esclavoCarga'); C.dinares = -5; const nn = C.noches;
     RET.antesDeCobrar(data, f2, c);
     assert.equal(C.dinares, -5 + 60 - 60, 'primero cobra los esclavos y luego paga'); assert.equal(C.noches, nn + 40, 'en negativo la deuda cuenta como pagada: 40 noches');
     assert.ok(!BASE.deudaDe(C, 'R67') && C.retosHechos.includes('R67')); }
@@ -5392,11 +5393,11 @@ console.log('reglas de la casa OK');
   assert.ok(h.act(b, { t: 'reto', id: 'R67' }).ok); limpiar(f);
   assert.ok(h.act(b, { t: 'viajar', destino: 'Bagdad' }).ok); limpiar(f);
   assert.ok(h.act(b, { t: 'viajar', destino: 'Basra' }).ok); limpiar(f);
-  assert.ok(h.act(b, { t: 'reto', id: 'R67', sub: 'comprar' }).ok); h.act(b, { t: 'decidir', id: f.pend.id, numero: 1 }); limpiar(f);
+  darItem(f, B, 'esclavoCarga'); limpiar(f);
   B.turnos += 1; RET.inicioTurno(data, f, b); assert.ok(B.misiones.some((x) => x.id === 'R67'), 'el segundo turno todavía cuenta');
   B.turnos += 1; RET.inicioTurno(data, f, b);
   assert.ok(!B.misiones.some((x) => x.id === 'R67'), 'al empezar el tercer turno pierde el reto');
-  assert.ok(!B.mano.some((c) => c.ref === 'esclavoSamarra'), 'pierde los esclavos'); assert.equal(BASE.deudaDe(B, 'R67')?.monto, 60, 'sigue debiendo');
+  assert.ok(B.mano.some((c) => c.ref === 'esclavoCarga'), 'sus cargadores se quedan con él (28 nov)'); assert.equal(BASE.deudaDe(B, 'R67')?.monto, 60, 'sigue debiendo');
   // con 1 solo esclavo no se entrega (dentro del plazo): llega, le cobran y espera
   // Yafar NPC no lo toma
   const k = partida(['4', '7']); assert.ok(k.iniciar().ok);
@@ -5774,8 +5775,9 @@ console.log('Sherezada: los dados antes que la muerte OK');
   const g = partida(['4', '7', '5']); assert.ok(g.iniciar().ok);
   const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
   turnoDe(e, b, 'Basra'); e.turno.fase = 'acciones'; A.ciudad = 'Basra'; A.dinares = 100;   // se compra mientras juegan los demás
-  assert.ok(!tienda(data, e, a).some((x) => x.ref === 'esclavoCarga'), 'en Basra no se venden');
-  assert.match(g.act(a, { t: 'comprar', ref: 'esclavoCarga' }).error || '', /Estambul y El Cairo/);
+  assert.ok(tienda(data, e, a).some((x) => x.ref === 'esclavoCarga'), 'el de carga también en Basra (28 nov)');
+  assert.ok(!tienda(data, e, a).some((x) => x.ref === 'esclavoPelea'), 'el de pelea no');
+  assert.match(g.act(a, { t: 'comprar', ref: 'esclavoPelea' }).error || '', /Estambul, El Cairo/);
   A.ciudad = 'Estambul';
   assert.deepEqual(tienda(data, e, a).filter((x) => /^esclavo(Carga|Pelea)$/.test(x.ref)).map((x) => x.precio), [15, 30]);
   const lim0 = BASE.limiteCarga(e, A);

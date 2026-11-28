@@ -7,7 +7,7 @@
 //    Si no te alcanza para el amarre, también se va y desaparece. Nadie más puede tomar un esclavo amarrado.
 //  - En combate, el de pelea sigue la regla 11.3 del reglamento extendido (pelea.js: esclavosArmados).
 //  - No se venden al mercado; un ladrón que te gana se los lleva con lo demás (11.3: «el ladrón los captura»).
-import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS } from './base.js';
+import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo } from './base.js';
 
 // Esclavas abisinias (Jorge, 28 de noviembre), al empezar el turno de su ama o amo: por cada una paga 2 dinares y gana una «noche de
 // placer» (+1 noche). Si no le alcanza para alguna, esa huye y queda a la venta en el bazar de la ciudad donde está: se anuncia
@@ -39,17 +39,17 @@ export const amarradosDe = (e, pid) => (e.esclavosAmarrados || []).filter((x) =>
 
 // Lo que se ve en el mercado de Estambul y El Cairo (objetos.tienda).
 export function enTienda(e, j, cai = 1) {
-  if (!ESCLAVOS.ciudades.includes(j.ciudad) || j.npc) return [];
-  return Object.entries(ESCLAVOS.tipos).map(([ref, T]) => {
+  if (j.npc) return [];
+  return Object.entries(ESCLAVOS.tipos).filter(([ref]) => ciudadesEsclavo(ref).includes(j.ciudad)).map(([ref, T]) => {
     const precio = T.precio * cai;
-    return { ref, nombre: ITEMS[ref].nombre, tipo: 'Esclavo', texto: ITEMS[ref].texto, precio, puede: j.dinares >= precio, motivo: j.dinares < precio ? 'No te alcanza' : undefined, donde: ESCLAVOS.ciudades.join(' y ') };
+    return { ref, nombre: ITEMS[ref].nombre, tipo: 'Esclavo', texto: ITEMS[ref].texto, precio, puede: j.dinares >= precio, motivo: j.dinares < precio ? 'No te alcanza' : undefined, donde: ciudadesEsclavo(ref).join(', ') };
   });
 }
 export function comprar(e, pid, ref, cai = 1) {
   const j = e.jugadores[pid], T = ESCLAVOS.tipos[ref];
   if (!T) return err('Eso no se vende.');
   if (j.npc) return err('Yafar NPC no compra esclavos.');
-  if (!ESCLAVOS.ciudades.includes(j.ciudad)) return err(`Los esclavos solo se venden en ${ESCLAVOS.ciudades.join(' y ')}.`);
+  if (!ciudadesEsclavo(ref).includes(j.ciudad)) return err(`El ${nombreDe({ ref })} solo se vende en ${ciudadesEsclavo(ref).join(', ')}.`);
   const p = T.precio * cai;
   if (j.dinares < p) return err(`Cuesta ${p} dinares.`);
   j.dinares -= p; darItem(e, j, ref);

@@ -317,7 +317,8 @@ const FALLO = {
     quitarPrimero(j, 'item', 'mapa');
     pagar(data, e, pid, 30); log(e, `${j.nombre} devuelve el mapa y las esclavas y paga 30 dinares a la ciudad.`, { pid });
   },
-  R67: (data, e, pid) => { const j = e.jugadores[pid]; let n = 0; for (const c of j.mano.slice()) if (c.tipo === 'item' && c.ref === 'esclavoSamarra') { quitarCarta(j, c.uid); n++; } log(e, `${j.nombre} no lleva los esclavos a tiempo${n ? ': los capataces se llevan sus ' + n + ' esclavos' : ''}. Sigue debiendo a Bagdad si no ha pagado.`, { pid }); },
+  R67: (data, e, pid) => { const j = e.jugadores[pid]; let n = 0; for (const c of j.mano.slice()) if (c.tipo === 'item' && c.ref === 'esclavoSamarra') { quitarCarta(j, c.uid); n++; }   // los cargadores se quedan: son tuyos (28 nov)
+   log(e, `${j.nombre} no lleva los esclavos a tiempo${n ? ': los capataces se llevan sus ' + n + ' esclavos' : ''}. Sigue debiendo a Bagdad si no ha pagado.`, { pid }); },
   R2: (data, e, pid) => { pagar(data, e, pid, 50); e.jugadores[pid].extra.noBagdad = e.jugadores[pid].turnos + 2; },
 };
 
@@ -1227,19 +1228,18 @@ T.R66 = { ciudad: MANUSCRITOS.ciudad, req: (d, e, pid) => { const j = e.jugadore
 // te pagan 30 por esclavo, luego se cobra tu deuda (aunque quedes en negativo: cuenta como pagada) y al final ganas 40 noches. Si no entregas a tiempo,
 // pierdes el reto y los esclavos, y la deuda sigue con Bagdad. Los esclavos no pesan ni producen ni cuestan mantenimiento; sin tope.
 // Una vez por jugador; Yafar NPC no lo toma. Comprar esclavos (ya con el préstamo) no gasta la acción principal.
+// Jorge (28 de noviembre): ya no hay «esclavo para Samarra». Se entregan esclavos de carga normales (los del bazar de Basra, Estambul o
+// El Cairo, a 15): cuentan todos los que lleves, aunque los tuvieras de antes o sean robados. Al entregarlos se van a Samarra. Si
+// pierdes el reto, te quedas con tus cargadores (son tuyos). El plazo sigue en 2 turnos.
 export const SAMARRA = { ciudad: 'Basra', prestamo: 60, precio: 15, pago: 30, noches: 40, minimo: 2, turnos: 2 };
-const esclavosSamarra = (j) => j.mano.filter((c) => c.tipo === 'item' && c.ref === 'esclavoSamarra');
+const esclavosSamarra = (j) => j.mano.filter((c) => c.tipo === 'item' && (c.ref === 'esclavoCarga' || c.ref === 'esclavoSamarra'));      // los cargadores (y los «para Samarra» de partidas viejas)
 T.R67 = { ciudad: SAMARRA.ciudad, req: (d, e, pid) => { const j = e.jugadores[pid]; return j.npc ? 'Yafar NPC no lleva esclavos a Samarra.' : deudaDe(j, 'R67') ? 'Todavía debes el préstamo de Bagdad de este reto.' : null; },
   run(data, e, pid, ctx) {
     nuevaMision(e, pid, { id: 'R67', fase: 'prestamo', destino: 'Bagdad', texto: `Ve a Bagdad: te prestan ${SAMARRA.prestamo} dinares.` }, SAMARRA.turnos);
-    ctx.say(`Aceptas llevar trabajadores a Samarra. Ve a Bagdad por el préstamo de ${SAMARRA.prestamo} dinares, vuelve a Basra a comprar al menos ${SAMARRA.minimo} esclavos (${SAMARRA.precio} dinares cada uno) y llévalos a Bagdad. Tienes este turno y el siguiente.`);
+    ctx.say(`Aceptas llevar trabajadores a Samarra. Ve a Bagdad por el préstamo de ${SAMARRA.prestamo} dinares y llévale al menos ${SAMARRA.minimo} esclavos de carga (se compran en Basra, Estambul o El Cairo a ${SAMARRA.precio}; cuentan también los que ya lleves). Tienes este turno y el siguiente.`);
   } };
-export function opcionesR67(e, j) {
-  const m = j.misiones.find((x) => x.id === 'R67');
-  if (!m || m.fase !== 'compra' || j.ciudad !== SAMARRA.ciudad || j.transito || j.perdido) return [];
-  const n = Math.floor(Math.max(0, j.dinares) / SAMARRA.precio);
-  return [{ k: 'reto', id: 'R67', sub: 'comprar', boton: 'Comprar', titulo: `R67 · Comprar esclavos (${SAMARRA.precio} dinares cada uno)`, texto: `Llevas ${esclavosSamarra(j).length}. Necesitas al menos ${SAMARRA.minimo} para entregar en Bagdad. No gasta tu acción principal.`, bloqueado: n ? undefined : `Te faltan ${SAMARRA.precio - Math.max(0, j.dinares)} dinares para comprar un esclavo.` }];
-}
+// Jorge (28 nov): los cargadores se compran en el Bazar (Basra, Estambul o El Cairo) como cualquier esclavo; el reto ya no tiene botón de compra.
+export function opcionesR67() { return []; }
 function comprarEsclavos(data, e, pid) {
   const j = e.jugadores[pid], m = j.misiones.find((x) => x.id === 'R67');
   if (!m || m.fase !== 'compra') return err('No tienes el reto R67 en curso.');
@@ -1261,10 +1261,10 @@ registrar('r67.comprar', (data, e, args, resp) => {
 function r67Llegar(data, e, pid, m) {
   const j = e.jugadores[pid];
   if (j.ciudad !== 'Bagdad' || m.fase !== 'prestamo') return;
-  m.fase = 'compra'; m.destino = 'Basra'; m.texto = `Compra al menos ${SAMARRA.minimo} esclavos en Basra y llévalos a Bagdad.`;
+  m.fase = 'compra'; m.destino = 'Bagdad'; m.texto = `Lleva al menos ${SAMARRA.minimo} esclavos de carga a Bagdad (se compran en Basra, Estambul o El Cairo).`;
   j.dinares += SAMARRA.prestamo;
   contraerDeuda(e, pid, { ciudad: 'Bagdad', monto: SAMARRA.prestamo, reto: 'R67', motivo: 'préstamo para los esclavos de Samarra, reto R67' });
-  info(e, pid, 'R67 · El préstamo de Bagdad', `Te prestan ${SAMARRA.prestamo} dinares: no son tuyos, son una deuda con Bagdad. Vuelve a Basra, compra al menos ${SAMARRA.minimo} esclavos (${SAMARRA.precio} dinares cada uno) y tráelos a Bagdad antes de que termine tu siguiente turno. Al volver a Bagdad te pagan los esclavos y después te cobran la deuda.`);
+  info(e, pid, 'R67 · El préstamo de Bagdad', `Te prestan ${SAMARRA.prestamo} dinares: no son tuyos, son una deuda con Bagdad. Compra esclavos de carga (en Basra, Estambul o El Cairo, a ${SAMARRA.precio}) hasta juntar al menos ${SAMARRA.minimo}; cuentan también los que ya lleves. Tráelos a Bagdad antes de que termine tu siguiente turno: te pagan los esclavos y después te cobran la deuda.`);
 }
 // Entrega (Jorge, 21 de noviembre): ANTES del cobro automático de deudas. Primero te pagan los esclavos, luego pagas tu deuda y al
 // final las 40 noches. Si al pagar quedas en negativo, la deuda cuenta como pagada: solo te queda una deuda nueva con el banco.
