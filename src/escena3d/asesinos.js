@@ -35,14 +35,14 @@ export function crearAsesinos({ escena, tablero, fichas, camara, efectos, sonido
   function sombraNueva(t) {
     const nodo = new THREE.Group(), cuerpo = new THREE.Group(); nodo.add(cuerpo); escena.add(nodo);
     const fig = crearFigura(recursos.figuras[FIGURA].datos, t, { alto: altoDe(FIGURA) * 1.04 }); fig.grupo.position.y = Y_PIE; cuerpo.add(fig.grupo);
-    const arma = crearArma('cimitarra', mats), porta = new THREE.Group(); porta.scale.setScalar(1.22); porta.add(arma.grupo); fig.mano.add(porta); arma.grupo.visible = true;
+    const arma = crearArma('cimitarra', mats), porta = new THREE.Group(); porta.scale.setScalar(1.22); porta.add(arma.grupo); fig.mano.add(porta); arma.grupo.visible = true; arma.grupo.traverse((o) => { o.userData.arma = true; });      // la cimitarra no se tiñe: brilla
     const estela = efectos.crearEstela(0xf4fbff, 18, 0.2);
     return { nodo, cuerpo, fig, arma, estela, giro: 0, base: new THREE.Vector3() };
   }
   // El monito de ocho vistas cambia de material al girar: se tiñe cada vez que aparece uno nuevo.
   function tenir(S, pres) {
     S.fig.grupo.traverse((o) => {
-      if (!o.isMesh || !o.material?.color) return;
+      if (!o.isMesh || !o.material?.color || o.userData.arma) return;
       const m = o.material;
       if (!m.userData.sombra) { m.userData.sombra = true; m.color.setHex(NEGRO); m.emissiveIntensity = 0; m.envMapIntensity = 0; m.roughness = 1; m.transparent = true; m.depthWrite = true; }
       m.opacity = 0.92 * pres;
