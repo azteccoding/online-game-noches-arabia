@@ -762,6 +762,7 @@ function volverPartida(data, e, pid) {
 function anotarSaldos(e, antes, data) {
   if (!antes || e.fase === 'lobby') return;
   tratosSinCiudad(e);
+  if (data) EJ.dromedarios(data, e);   // EJ49 (Jorge, 28 de noviembre)
   if (data) { topeNoches(e, data.config.meta); llegarAMil(data, e); }
   for (const j of Object.values(e.jugadores)) {
     const a = antes[j.id]; if (!a || !j.pj) continue;

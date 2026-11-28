@@ -1,5 +1,5 @@
 // Mazo de eventos de jugador (EJ), solo en el 3D (Jorge, 26 de noviembre de 2026: «Sí, reemplaza los cuentos»).
-// Reemplaza a las Cartas de Cuentos. 48 cartas: 41 de ciudad y 7 del Jorasán (src/data/eventosJugador.json, textos de Jorge tal cual).
+// Reemplaza a las Cartas de Cuentos. 51 cartas: 44 de ciudad y 7 del Jorasán (EJ49 a EJ51, Jorge, 28 de noviembre) (src/data/eventosJugador.json, textos de Jorge tal cual).
 // Reglas del mazo (decisiones de Jorge del 26 de noviembre):
 // - Sale al terminar tu turno, porque esa noche duermes en una ciudad (Jorge, 28 de noviembre; del 27 al 28 salía al iniciarlo), en
 //   cada turno si no estás perdido en el Jorasán ni en camino; como máximo una por turno (la de R37 cuenta como la de ese turno).
@@ -12,7 +12,7 @@
 // Yafar NPC no saca cartas de este mazo (no puede elegir), pero sí cuenta como «Yafar en tu ciudad».
 import {
   log, rnd, dado, enPartida, tieneItem, tieneObj, quitarCarta, quitarPrimero, darItem, devolverObjeto, NO_VUELVE, pedir, registrar,
-  publicarCarta, mostrarDados, info, tieneDestrezaGeneral, jambiyaEscondida, recortarMano,
+  publicarCarta, mostrarDados, info, tieneDestrezaGeneral, jambiyaEscondida, recortarMano, ITEMS,
 } from './base.js';
 
 export const EJ_TIEMPO_MS = 90000;   // si nunca cierra la carta, se aplica igual (como el mahr y el harén)
@@ -249,6 +249,25 @@ const EFECTOS = {
     });
     return `la mesa paga ${total} dinares de inscripción: ${reparte.join(' y ')}.`;
   },
+  // Jorge (28 de noviembre): «una EJ que te mande al Jorasán pero que ahí te encuentres un dromedario (camello) al salir de ahí exitosamente»
+  EJ49: ({ e, j }) => { alJorasan(e, j); j.extra.ejDromedario = true; return 'va al Jorasán; si sale con vida, el dromedario sale con él y gana un camello.'; },
+  // Jorge (28 de noviembre): con Lazo de camellero, Red de pescador u Odre de agua, par = un camello viejo (le queda 1 turno)
+  EJ50: ({ data, e, j }) => {
+    const con = conQueAtrapa(j); if (!con) return 'no trae lazo, red ni odre: no pasa nada.';
+    const x = dado(e), ok = x % 2 === 0;
+    mostrarDados(e, { por: j.id, motivo: 'ej:EJ50', grupos: [{ etq: `${j.nombre} intenta atrapar al camello viejo con su ${con}: par, lo atrapa`, valores: [x] }], resumen: [ok ? `Sale ${x}: atrapa al camello viejo (le queda 1 turno).` : `Sale ${x}: el camello viejo se le escapa.`] });
+    if (!ok) return 'el camello viejo se le escapa.';
+    darAnimal(data, e, j, 'camello', 1); return 'atrapa al camello viejo de las dunas: le queda 1 turno de vida.';
+  },
+  // Jorge (28 de noviembre): «te robas un caballo del establo del cornudo de Zein (únicamente en Andalucía y Magreb); si sale impar pierdes
+  // tu acción principal y quedas herido, pues te atrapan». La carta sale al terminar tu turno: la acción que pierdes es la del próximo.
+  EJ51: ({ data, e, j }) => {
+    const con = conQueAtrapa(j); if (!con) return 'no trae lazo, red ni odre: no pasa nada.';
+    const x = dado(e), ok = x % 2 === 0;
+    mostrarDados(e, { por: j.id, motivo: 'ej:EJ51', grupos: [{ etq: `${j.nombre} se mete al establo con su ${con}: par, se roba un caballo; impar, lo atrapan`, valores: [x] }], resumen: [ok ? `Sale ${x}: se roba un caballo.` : `Sale ${x}: lo atrapan. Pierde su acción principal el próximo turno y queda herido.`] });
+    if (ok) { darAnimal(data, e, j, 'caballo'); return 'se roba un caballo del establo.'; }
+    j.extra.sinPrincipal = true; j.herido = true; return 'lo atrapan: pierde su acción principal el próximo turno y queda herido.';
+  },
   EJ48: ({ e, j }) => {
     const a = pjEn(e, j, PJ.adi); if (!a) return SIN;
     for (const id of presentes(e, j.ciudad)) ganar(jug(e, id), { n: id === a ? 50 : 10 });
@@ -256,6 +275,25 @@ const EFECTOS = {
   },
 };
 
+const ATRAPA = [['OB05', 'lazo de camellero'], ['OB10', 'red de pescador'], ['OB18', 'odre de agua']];
+const conQueAtrapa = (j) => ATRAPA.find(([id]) => tieneObj(j, id))?.[1] || null;
+// queda: turnos de vida que le quedan (null = completa). El animal envejece al iniciar cada turno: con queda 1 lo usas el próximo y muere.
+function darAnimal(data, e, j, ref, queda = null) {
+  const vida = data.config.animales?.[ref]?.vida ?? 5;
+  darItem(e, j, ref, queda == null ? { usados: 0 } : { usados: vida - queda });
+  log(e, `${j.nombre} gana un ${ITEMS[ref].nombre.toLowerCase()}${queda == null ? '' : ` viejo (le queda${queda === 1 ? '' : 'n'} ${N(queda, 'turno')})`}.`, { pid: j.id });
+}
+// EJ49: al salir del Jorasán con vida (por donde sea), el dromedario sale contigo. Se revisa después de cada acción (engine.anotarSaldos).
+export function dromedarios(data, e) {
+  for (const j of Object.values(e.jugadores)) {
+    if (!j.extra?.ejDromedario) continue;
+    if (j.eliminado) { j.extra.ejDromedario = false; continue; }
+    if (j.perdido || j.ciudad === 'Jorasán') continue;
+    j.extra.ejDromedario = false; darAnimal(data, e, j, 'camello');
+    log(e, `El dromedario del Jorasán sale con ${j.nombre}: ahora es su camello.`, { pid: j.id, aviso: true });
+    if (!j.npc) info(e, j.id, 'El dromedario del Jorasán', 'Saliste del Jorasán y el dromedario salió contigo: ganas un camello.');
+  }
+}
 function alJorasan(e, j) {
   j.perdido = true; j.ciudad = 'Jorasán'; j.transito = null; j.extra.enRumbo = false;
   log(e, `${j.nombre} es enviado al Jorasán y queda perdido.`, { pid: j.id, aviso: true });

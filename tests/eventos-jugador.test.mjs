@@ -6,7 +6,7 @@ import { cargarDatos } from '../server/datos.js';
 
 const data = cargarDatos();
 const EJ = data.ej.cartas;
-assert.equal(EJ.length, 48, '48 cartas');
+assert.equal(EJ.length, 51, '51 cartas (EJ49 a EJ51: Jorge, 28 de noviembre)');
 assert.equal(EJ.filter((c) => c.jorasan).length, 7, '7 del Jorasán');
 assert.deepEqual(EJ.filter((c) => c.jorasan).map((c) => c.id), ['EJ33', 'EJ34', 'EJ36', 'EJ39', 'EJ40', 'EJ43', 'EJ44']);
 for (const c of EJ) assert.ok(['EJ', 'EJ-pierdes', 'EJ-ganas', 'EJ-jorasan'].includes(c.arte), c.id);
@@ -260,5 +260,50 @@ const leer = (g, pid, carta) => assert.ok(g.act(pid, { t: 'leido', nro: carta.nr
   j.extra.ejPend = null;   // la carta de su turno anterior (sin cerrar) se resolvería al sacar la de este
   assert.ok(act(pid, { t: 'terminarTurno' }).ok);
   assert.equal(j.dinares, 26, 'paga 4 en Damasco aunque llegó este turno');
+}
+{
+  // EJ49 (Jorge, 28 de noviembre): te manda al Jorasán y al salir con vida ganas un camello (el dromedario)
+  const { dromedarios } = await import('../shared/eventosJugador.js');
+  const g = partida(['4', '7', '5']); const { e } = g;
+  forzar(e, 'EJ49');
+  const t = turnoQuieto(g, (j) => { j.ciudad = 'Damasco'; j.mano = j.mano.filter((c) => c.ref !== 'camello'); });
+  assert.equal(t.carta?.id, 'EJ49'); leer(g, t.pid, t.carta);
+  const j = e.jugadores[t.pid];
+  assert.equal(j.perdido, true); assert.equal(j.ciudad, 'Jorasán'); assert.ok(!j.mano.some((c) => c.ref === 'camello'), 'todavía no');
+  dromedarios(data, e); assert.ok(!j.mano.some((c) => c.ref === 'camello'), 'perdido, sigue sin camello');
+  j.perdido = false; j.ciudad = 'Basra'; dromedarios(data, e);
+  const cm = j.mano.filter((c) => c.ref === 'camello'); assert.equal(cm.length, 1, 'al salir, el dromedario es suyo'); assert.equal(cm[0].extra.usados, 0, 'vida completa');
+  dromedarios(data, e); assert.equal(j.mano.filter((c) => c.ref === 'camello').length, 1, 'solo uno');
+}
+{
+  // EJ50 y EJ51 (Jorge, 28 de noviembre): con lazo, red u odre, par = camello viejo (1 turno) / caballo robado; impar en EJ51 = sin acción y herido
+  const vistos = { camello: 0, escapa: 0, caballo: 0, atrapan: 0 };
+  for (let s = 1; s <= 12 && Object.values(vistos).some((v) => !v); s++) {
+    const g = partida(['4', '7', '5'], s * 11); const { e } = g;
+    forzar(e, 'EJ50');
+    const t = turnoQuieto(g, (j) => { j.ciudad = 'Damasco'; j.mano = j.mano.filter((c) => !['camello', 'caballo'].includes(c.ref)); dar(j, 'OB05'); });
+    assert.equal(t.carta?.id, 'EJ50'); leer(g, t.pid, t.carta);
+    const j = e.jugadores[t.pid], cm = j.mano.find((c) => c.ref === 'camello');
+    assert.ok(e.historial.length >= 0 && [e.dados, ...(e.colaDados || [])].some((d) => d && d.motivo === 'ej:EJ50' && d.por === t.pid), 'tira su dado');
+    if (cm) { vistos.camello++; assert.equal(cm.extra.usados, 4, 'le queda 1 turno'); } else vistos.escapa++;
+    for (let k = 0; k < 5 && e.dados; k++) g.act(e.dados.por, { t: 'cerrarDados' }); despejar(g);
+    forzar(e, 'EJ51');
+    const t2 = turnoQuieto(g, (x) => { x.ciudad = 'Damasco'; dar(x, 'OB18'); });
+    assert.notEqual(t2.carta?.id, 'EJ51', 'fuera de Andalucía y el Magreb no sale');
+    if (t2.carta) leer(g, t2.pid, t2.carta);
+    for (let k = 0; k < 5 && e.dados; k++) g.act(e.dados.por, { t: 'cerrarDados' }); despejar(g);
+    forzar(e, 'EJ51');
+    const t3 = turnoQuieto(g, (x) => { x.ciudad = 'Andalucía'; x.herido = false; x.extra.sinPrincipal = false; x.mano = x.mano.filter((c) => c.ref !== 'caballo'); dar(x, 'OB10'); });
+    assert.equal(t3.carta?.id, 'EJ51'); leer(g, t3.pid, t3.carta);
+    const k3 = e.jugadores[t3.pid];
+    if (k3.mano.some((c) => c.ref === 'caballo')) { vistos.caballo++; assert.ok(!k3.herido); } else { vistos.atrapan++; assert.ok(k3.herido && k3.extra.sinPrincipal, 'herido y sin acción principal'); }
+  }
+  assert.ok(Object.values(vistos).every((v) => v > 0), JSON.stringify(vistos));
+  // sin lazo, red ni odre no pasa nada
+  const g = partida(['4', '7', '5']); const { e } = g;
+  forzar(e, 'EJ50');
+  const t = turnoQuieto(g, (j) => { j.ciudad = 'Damasco'; j.mano = j.mano.filter((c) => !['OB05', 'OB10', 'OB18', 'camello'].includes(c.ref)); });
+  leer(g, t.pid, t.carta);
+  assert.ok(!e.jugadores[t.pid].mano.some((c) => c.ref === 'camello')); assert.ok(!e.dados || e.dados.motivo !== 'ej:EJ50');
 }
 console.log('eventos-jugador.test.mjs OK');

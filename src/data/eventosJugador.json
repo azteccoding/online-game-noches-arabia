@@ -611,6 +611,48 @@
    "ciudades": [],
    "jorasan": false,
    "arte": "EJ-ganas"
+  },
+  {
+   "id": "EJ49",
+   "titulo": "El dromedario del Jorasán",
+   "texto": [
+    "Una tormenta de arena te desvía del camino y amaneces perdido en el Jorasán. Entre la bruma te sigue un dromedario sin dueño: si logras salir de ahí, sale contigo y es tuyo."
+   ],
+   "regla": [
+    "Vas al Jorasán y quedas perdido. Cuando salgas con vida, ganas un camello (con su vida completa)."
+   ],
+   "ciudades": [],
+   "jorasan": false,
+   "arte": "EJ-jorasan"
+  },
+  {
+   "id": "EJ50",
+   "titulo": "El camello viejo de las dunas",
+   "texto": [
+    "En las dunas del Sahara un camello viejo se separó de su caravana. Si traes Lazo de camellero, Red de pescador u Odre de agua, tira un dado: si sale par, atrapas al camello viejo."
+   ],
+   "regla": [
+    "Al camello viejo le queda 1 turno de vida. Si sale impar, se te escapa. Sin lazo, red ni odre no pasa nada."
+   ],
+   "ciudades": [],
+   "jorasan": false,
+   "arte": "EJ-ganas"
+  },
+  {
+   "id": "EJ51",
+   "titulo": "El establo del cornudo",
+   "texto": [
+    "Pasas la noche junto al establo del esposo cornudo de Zein. Si traes Lazo de camellero, Red de pescador u Odre de agua, tira un dado: si sale par, te robas un caballo; si sale impar, te atrapan: pierdes tu acción principal y quedas herido."
+   ],
+   "regla": [
+    "Solo en Andalucía y el Magreb. Pierdes la acción principal de tu próximo turno. Sin lazo, red ni odre no pasa nada."
+   ],
+   "ciudades": [
+    "Andalucía",
+    "Magreb"
+   ],
+   "jorasan": false,
+   "arte": "EJ-pierdes"
   }
  ]
 }
