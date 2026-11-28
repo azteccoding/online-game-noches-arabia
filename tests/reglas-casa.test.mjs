@@ -8,6 +8,7 @@ import * as NPC from '../shared/npc.js';
 import { mensajes, darTransporte, recibirDestreza } from '../shared/retos.js';
 import { peleaNPC, duelo, atacar, validarAtaque, armasSinDestreza } from '../shared/pelea.js';
 import { vender, tienda, animalesInicioTurno, animalesFinTurno } from '../shared/objetos.js';
+import * as OBJ from '../shared/objetos.js';
 import { hazanasFinTurno } from '../shared/engine.js';
 import { finTurno } from '../shared/eventos.js';
 import { tieneItem, darItem, tieneEsp, tieneObj } from '../shared/base.js';
@@ -5389,8 +5390,9 @@ console.log('reglas de la casa OK');
   A.dinares = 64;
   // Jorge (28 nov): se compran esclavos de carga en el Bazar (también en Basra); cuentan los que ya lleves
   assert.ok(!vistaDe(e, a).acciones.some((x) => x.k === 'reto' && x.id === 'R67' && x.sub === 'comprar'), 'ya no hay botón propio');
-  darItem(e, A, 'esclavoCarga');      // uno que ya llevaba
-  for (let k = 0; k < 3; k++) { const o = Object.values(e.jugadores).find((x) => x.id !== a && x.pj); turnoDe(e, o.id, o.ciudad); const r = g.act(a, { t: 'comprar', ref: 'esclavoCarga' }); assert.ok(r.ok, r.error); }
+  darItem(e, A, 'esclavoCarga'); darItem(e, A, 'esclavoCarga'); A.dinares = 49;      // dos que ya llevaba
+  for (let k = 0; k < 2; k++) { const o = Object.values(e.jugadores).find((x) => x.id !== a && x.pj); turnoDe(e, o.id, o.ciudad); const r = g.act(a, { t: 'comprar', ref: 'esclavoCarga' }); assert.ok(r.ok, r.error); }
+  assert.match(g.act(a, { t: 'comprar', ref: 'esclavoCarga' }).error || '', /hay 2 por ciudad/, 'en Basra solo hay 2 (Jorge, 28 nov)');
   limpiar(e); assert.equal(A.mano.filter((c) => c.ref === 'esclavoCarga').length, 4); assert.equal(A.dinares, 19);
   assert.equal(BASE.nCarga(A), 0, 'los esclavos no pesan');
   // siguiente turno: los lleva a Bagdad; se cobra la deuda y le pagan 30 por esclavo y 40 noches
@@ -5817,7 +5819,14 @@ console.log('Sherezada: los dados antes que la muerte OK');
   // sin paga se va el de pelea (3) y se queda el de carga; te deja tus cosas
   A.dinares = 2; const mano0 = A.mano.length; ESC.inicioTurno(data, e, a);
   assert.equal(A.dinares, 1); assert.ok(!A.mano.some((c) => c.ref === 'esclavoPelea'), 'el de pelea se va'); assert.equal(A.mano.length, mano0 - 1, 'solo se va él');
-  assert.ok(e.anuncios.some((x) => x.para.includes(a) && /se fue y desapareció/.test(x.texto)), 'alerta roja');
+  assert.ok(e.anuncios.some((x) => x.para.includes(a) && /se fue y se quedó a la venta/.test(x.texto)), 'alerta roja');
+  // Jorge (28 nov): «se queda en la ciudad donde no le hayas podido pagar» (en Estambul los de pelea no tienen tope: siempre hay)
+  { const n = BASE.esclavosEn(e, 'esclavoCarga', 'Estambul'); assert.equal(n, 1, 'en Estambul quedaba 1 de carga de los 2');
+    const Z = { ...A, id: 'z', ciudad: 'Bagdad', mano: [], dinares: 0 }; e.jugadores.z = Z; darItem(e, Z, 'esclavoPelea'); darItem(e, Z, 'esclavoCarga');
+    ESC.inicioTurno(data, e, 'z'); delete e.jugadores.z;
+    assert.equal(BASE.esclavosEn(e, 'esclavoPelea', 'Bagdad'), 1); assert.equal(BASE.esclavosEn(e, 'esclavoCarga', 'Bagdad'), 1, 'se quedan en Bagdad');
+    assert.ok(tienda(data, e, a).length && (() => { const c0 = A.ciudad; A.ciudad = 'Bagdad'; const t = tienda(data, e, a).filter((x) => /^esclavo(Carga|Pelea)$/.test(x.ref)); A.ciudad = c0; return t.length === 2 && t.every((x) => x.stock === 1); })(), 'y se venden ahí');
+    assert.ok(OBJ.quedanEnCiudad(data, e, 'Bagdad').some((x) => /esclavo de pelea y carga a la venta.*se quedó aquí/.test(x)), 'la ficha de Bagdad lo dice'); }
   // dejarlo: otro lo toma gratis y le paga él
   e.turno.fase = 'acciones'; A.dinares = 50;
   assert.ok(g.act(a, { t: 'esclavo', sub: 'dejar', uid: esc.uid }).ok); assert.ok(!A.mano.some((c) => c.uid === esc.uid));
@@ -5832,6 +5841,7 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(g.act(b, { t: 'esclavo', sub: 'recuperar', uid: esc.uid }).ok); assert.equal(B.dinares, 7, 'recuperar gratis'); assert.ok(B.mano.some((c) => c.uid === esc.uid));
   assert.ok(g.act(b, { t: 'esclavo', sub: 'amarrar', uid: esc.uid }).ok); B.dinares = 3; ESC.inicioTurno(data, e, b);
   assert.equal(B.dinares, 3); assert.equal(ESC.amarradosDe(e, b).length, 0, 'sin los 5 del amarre, se va');
+  assert.equal(BASE.esclavosEn(e, 'esclavoCarga', 'Estambul'), 2, 'y se queda a la venta en Estambul');
   // 11.3 en combate
   const P = partida(['4', '7']); assert.ok(P.iniciar().ok);
   const f = P.e, [x] = P.ids, X = f.jugadores[x]; X.ciudad = 'Damasco'; X.destreza = false; X.extra.entrenado = {}; X.mano = X.mano.filter((c) => !['alfanje', 'cimitarra', 'jambiya', 'arco', 'OB04', 'OB01', 'K1'].includes(c.ref));
@@ -6359,23 +6369,26 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(!g.act(a, { t: 'comprar', ref: 'esclava' }).ok, 'en Damasco no se venden');
   listo(a, 'Basra'); const lim0 = BASE.limiteCarga(e, A);
   { const r = g.act(a, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); } assert.equal(A.dinares, 85); assert.equal(BASE.esclavasEnBazar(e), 3);
+  // Jorge (28 nov): 1 por ciudad y la cuarta en Yemen
+  listo(a, 'Basra'); assert.match(g.act(a, { t: 'comprar', ref: 'esclava' }).error || '', /Hay en Yemen, El Cairo/, 'en Basra había 1');
   const c = A.mano.find((x) => x.ref === 'esclava'); assert.ok([1, 2].includes(c.extra.fig), 'figura al azar');
   assert.equal(BASE.limiteCarga(e, A), lim0 + 1, 'carga 1 objeto');
-  for (let k = 0; k < 3; k++) { listo(a, 'Basra'); const r = g.act(a, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); }
-  listo(a, 'Basra'); assert.ok(!g.act(a, { t: 'comprar', ref: 'esclava' }).ok, 'solo hay 4');
+  for (const ciudad of ['Yemen', 'Yemen', 'El Cairo']) { listo(a, ciudad); const r = g.act(a, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); }
+  for (const ciudad of ['Yemen', 'El Cairo', 'Basra']) { listo(a, ciudad); assert.match(g.act(a, { t: 'comprar', ref: 'esclava' }).error || '', /Ya no queda ninguna/, 'solo hay 4'); }
   // paga y noche de placer; sin dinero, huyen a la ciudad donde está
   const { esclavasInicioTurno } = await import('../shared/esclavos.js');
   A.ciudad = 'Damasco'; A.dinares = 5; const n0 = A.noches; esclavasInicioTurno(data, e, a);
   assert.equal(A.dinares, 1); assert.equal(A.noches, n0 + 2, 'dos pagadas: dos noches de placer');
-  assert.equal(A.mano.filter((x) => x.ref === 'esclava').length, 2, 'las otras dos huyen'); assert.equal(e.esclavasHuidas.Damasco, 2);
+  assert.equal(A.mano.filter((x) => x.ref === 'esclava').length, 2, 'las otras dos huyen'); assert.equal(BASE.esclavasEn(e, 'Damasco'), 2);
+  assert.ok(OBJ.quedanEnCiudad(data, e, 'Damasco').includes('2 esclavas abisinias a la venta (15 dinares): huyeron aquí'), 'la ficha de Damasco lo dice');
   assert.ok((e.anuncios || []).some((x) => x.tono === 'rojo' && x.para.includes(a) && /huyeron/.test(x.texto)), 'se anuncia');
-  listo(b, 'Damasco'); B.dinares = 50; { const r = g.act(b, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); } assert.equal(e.esclavasHuidas.Damasco, 1);
+  listo(b, 'Damasco'); B.dinares = 50; { const r = g.act(b, { t: 'comprar', ref: 'esclava' }); assert.ok(r.ok, r.error); } assert.equal(BASE.esclavasEn(e, 'Damasco'), 1);
   // venta: solo en las tres ciudades, 15 menos el impuesto, y vuelve a la venta
   const mio = (ciudad) => { A.ciudad = ciudad; turnoDe(e, a, ciudad); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; };      // se vende en tu turno
   mio('Damasco'); const v1 = A.mano.find((x) => x.ref === 'esclava');
   assert.ok(!g.act(a, { t: 'vender', uid: v1.uid }).ok, 'fuera de Yemen, El Cairo y Basra no se vende');
   mio('Yemen'); A.dinares = 0; const antes = BASE.esclavasEnBazar(e); { const r = g.act(a, { t: 'vender', uid: v1.uid }); assert.ok(r.ok, r.error); }
-  assert.ok(A.dinares > 0 && A.dinares <= 15, '15 menos el impuesto'); assert.equal(BASE.esclavasEnBazar(e), antes + 1);
+  assert.ok(A.dinares > 0 && A.dinares <= 15, '15 menos el impuesto'); assert.equal(BASE.esclavasEnBazar(e), antes + 1); assert.equal(BASE.esclavasEn(e, 'Yemen'), 1, 'se queda en Yemen, donde se vendió');
   // trato entre jugadores: vender una esclava da 50 noches a los dos y se avisa antes (nota verde) y después (anuncio)
   {
     const { notaEsclavas } = await import('../src/game/tratos.js');

@@ -4,7 +4,7 @@ import {
   ok, err, dado, dados, suma, log, nombre, ciudadDe, objDe, activos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, recortarMano, pagar, devolverObjeto,
   publicarCarta, cartaDatos, robar, robarBotin, ITEMS, TESOROS, HOOK, esLibro, valorLibro, valorVino, mostrarDados, consumirObj, info, puedePrincipal, nObjetos, pedir, registrar, eliminar, tarifa, vivos,
 motivoNoSalir, pesoFlechas, ALFORJA, SILLA, MONTURA_SIGUE, viajeTerminaTurno, LAMPARA, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
-ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo, alertaRoja, ESCLAVAS, esclavasEnBazar, esclavasEn, sacarEsclava, devolverEsclava } from './base.js';
+ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo, alertaRoja, ESCLAVAS, esclavasEnBazar, esclavasEn, sacarEsclava, devolverEsclava, ciudadesConEsclavas } from './base.js';
 // Yeguas de la estepa y caballos mongoles (Jorge, 12 de noviembre). Reto R50 en Samarcanda: de 1 a 3 yeguas a 70 cada una. El mercado de
 // Estambul paga 150 por yegua y cada yegua que llega pone a la venta un caballo mongol (32 dinares) en Estambul. El caballo mongol te lleva
 // a cualquier ciudad, incluida India (Jorge, 21 de noviembre; antes solo entre 5 ciudades y fuera de ellas moría), no termina el turno,
@@ -25,6 +25,16 @@ export function motivoNoMongol(e, j) {
   return null;
 }
 // Armas que vende hoy cada ciudad, para su ficha (Jorge, 12 de noviembre): las mismas existencias que usa el mercado.
+// Lo que se quedó en una ciudad (Jorge, 28 de noviembre: «en la ventana de ciudad sale que ahí hay uno o un burro o caballo o lo que
+// sea que hayas vendido o dejado o se haya escapado»): animales de segunda mano, camellos amarrados, burros a la venta, y los esclavos
+// y esclavas (esclavos.enCiudad). Para la ficha de ciudad (HojaCiudad).
+export function quedanEnCiudad(data, e, ciudad) {
+  const r = [];
+  for (const x of (e.establo || []).filter((q) => (q.ciudad || 'Bagdad') === ciudad)) r.push(`${ITEMS[x.carta.ref].nombre} de segunda mano que alguien vendió aquí (${x.precio} dinares)`);
+  for (const x of (e.amarrados || []).filter((q) => q.ciudad === ciudad && !q.vendido)) r.push(`Camello amarrado de ${e.jugadores[x.dueno]?.nombre || 'alguien'} (${REVENTA_ANIMAL.camello} dinares)`);
+  const b = burrosEn(e, ciudad); if (b > 0) r.push(b === 1 ? '1 burro a la venta' : `${b} burros a la venta`);
+  return [...r, ...ESC.enCiudad(e, ciudad)];
+}
 export function armasEnCiudad(data, e, ciudad) {
   const r = [];
   for (const ref of ['cimitarra', 'alfanje', 'arco', 'jambiya']) {
@@ -146,7 +156,7 @@ export function comprar(data, e, pid, a) {
   if (ESCLAVOS.tipos[a.ref]) return ESC.comprar(e, pid, a.ref, dobleCairo(e, j.ciudad));   // esclavos (Jorge, 27 de noviembre)
   if (a.ref === 'esclava') {                                                                             // esclavas abisinias (Jorge, 28 de noviembre)
     if (j.npc) return err('Yafar NPC no compra esclavas.');
-    if (esclavasEn(e, j.ciudad) <= 0) return err(ESCLAVAS.ciudades.includes(j.ciudad) ? 'Ya no hay esclavas abisinias a la venta: solo hay 4 en todo el juego.' : MSJ_ESCLAVA_CIUDADES);
+    if (esclavasEn(e, j.ciudad) <= 0) return err(ESCLAVAS.ciudades.includes(j.ciudad) ? `Ya no hay esclavas abisinias a la venta en ${j.ciudad}.${hayEsclavasEn(e)}` : MSJ_ESCLAVA_CIUDADES);
     if (j.dinares < ESCLAVAS.precio) return err(`La esclava abisinia cuesta ${ESCLAVAS.precio} dinares.`);
     j.dinares -= ESCLAVAS.precio; sacarEsclava(e, j.ciudad);
     darItem(e, j, 'esclava', { fig: dado(e) <= 3 ? 1 : 2 });      // la figura, al azar (Jorge: «se venden al azar, esclava 1 o 2»)
@@ -572,8 +582,8 @@ function vender0(data, e, pid, a) {
     if (esclavaDeReto(j, c)) return err(MSJ_ESCLAVA_RETO);
     if (!ESCLAVAS.ciudades.includes(ciudad)) return err(MSJ_ESCLAVA_CIUDADES);
     const p = ESCLAVAS.precio - impuesto(data, e, ciudad, ESCLAVAS.precio); quitarCarta(j, c.uid); j.dinares += p;
-    devolverEsclava(e);      // vuelve a la venta a 15 (las del R3 también son de las 4)
-    log(e, `${j.nombre} vende una esclava abisinia en ${ciudad} por ${p} dinares; el bazar la vuelve a vender a ${ESCLAVAS.precio}.`, { pid }); return ok();
+    devolverEsclava(e, ciudad);      // se queda a la venta a 15 en esta ciudad (Jorge, 28 de noviembre)
+    log(e, `${j.nombre} vende una esclava abisinia en ${ciudad} por ${p} dinares; el bazar de ${ciudad} la vuelve a vender a ${ESCLAVAS.precio}.`, { pid }); return ok();
   }
   if (c.ref === 'sal' || c.ref === 'cesta') {
     const p = { sal: 5, cesta: 2 }[c.ref]; quitarCarta(j, c.uid); j.dinares += Math.floor(p / 2); log(e, `${j.nombre} vende ${ITEMS[c.ref].nombre}.`, { pid }); return ok();
@@ -708,8 +718,8 @@ export function tienda(data, e, pid) {
   for (const x of ESC.enTienda(e, j, cai)) r.push(x);   // esclavos en Estambul y El Cairo (Jorge, 27 de noviembre)
   if ((ESCLAVAS.ciudades.includes(j.ciudad) || esclavasEn(e, j.ciudad) > 0) && !j.npc) {   // esclavas abisinias en Yemen, El Cairo y Basra, y las que huyeron a esta ciudad (Jorge, 28 de noviembre)
     const hay = esclavasEn(e, j.ciudad);
-    r.push({ ref: 'esclava', nombre: ITEMS.esclava.nombre, tipo: 'Esclava', texto: ITEMS.esclava.texto, precio: ESCLAVAS.precio, existencia: hay, puede: hay > 0 && j.dinares >= ESCLAVAS.precio,
-      motivo: hay <= 0 ? 'Agotado: solo hay 4 en todo el juego' : j.dinares < ESCLAVAS.precio ? 'No te alcanza' : undefined, donde: ESCLAVAS.ciudades.join(', ') });
+    r.push({ ref: 'esclava', nombre: ITEMS.esclava.nombre, tipo: 'Esclava', texto: ITEMS.esclava.texto, precio: ESCLAVAS.precio, existencia: hay, stock: hay, puede: hay > 0 && j.dinares >= ESCLAVAS.precio,
+      motivo: hay <= 0 ? `Agotada en ${j.ciudad}.${hayEsclavasEn(e)}` : j.dinares < ESCLAVAS.precio ? 'No te alcanza' : undefined, donde: ESCLAVAS.ciudades.join(', ') });
   }
   for (const x of r) { const d = dondeSeVende(data, x); if (d) x.donde = d; }   // Jorge (19 de noviembre): dónde se vende lo que no hay en todos los mercados
   return r;
@@ -757,6 +767,8 @@ const MITAD = { sal: 2, cesta: 1 };
 // Esclavas abisinias (Jorge, 28 nov, 13:13 en México; reemplaza la venta en Bagdad a 30 de las 12:52): se venden solo en Yemen,
 // El Cairo o Basra (15 menos el impuesto). Las del reto R3 no las vende su dueño: solo sirven para el reto.
 export const esclavaDeReto = (j, c) => !!(c?.extra?.r3 && c.extra.de === j?.id);
+// dónde quedan esclavas a la venta, para el motivo de «agotada»
+const hayEsclavasEn = (e) => { const c = ciudadesConEsclavas(e); return c.length ? ` Hay en ${c.join(', ')}.` : ' Ya no queda ninguna a la venta.'; };
 const MSJ_ESCLAVA_RETO = 'Las esclavas abisinias del reto R3 no se venden: solo sirven para el reto.';
 const MSJ_ESCLAVA_CIUDADES = `Las esclavas abisinias solo se compran y se venden en ${ESCLAVAS.ciudades.slice(0, -1).join(', ')} y ${ESCLAVAS.ciudades.at(-1)}.`;
 const MSJ_ESCLAVO_VENTA = 'Los esclavos no se venden al bazar: puedes dejarlo en una ciudad (cualquiera lo toma gratis) o amarrarlo con el Lazo de camellero (desde Acciones), o pasarlo a otro jugador en un trato.';
@@ -808,7 +820,7 @@ export function dondeVender(data, e, pid, c) {
   if (c.ref === 'alforja') return `En cualquier bazar por ${ALFORJA.venta} dinar; ese bazar la revende a ${ALFORJA.reventa} (en Basra, a ${ALFORJA.precio}). Le quedan ${c.extra?.turnos ?? ALFORJA.turnos} turno(s).`;
   if (c.ref === 'pescado') return `En cualquier bazar: Basra ${PESCA.venta.Basra}, Bagdad ${PESCA.venta.Bagdad} y en las demás ciudades ${PESCA.otra} dinares, sin impuesto; al venderlo se esfuma.`;
   if (c.ref === 'almudDatiles') return `Solo en ${DATILES.ciudadVenta}, por ${DATILES.venta} dinares el almud (la primera vez cumples el reto ${DATILES.reto}: +${DATILES.noches} noches).`;
-  if (c.ref === 'esclava') return `Solo en Yemen, El Cairo o Basra: ${ESCLAVAS.precio} dinares menos el impuesto (el bazar la vuelve a vender a ${ESCLAVAS.precio}). Las del reto R3 no se venden: solo sirven para el reto.`;
+  if (c.ref === 'esclava') return `Solo en Yemen, El Cairo o Basra: ${ESCLAVAS.precio} dinares menos el impuesto (el bazar de esa ciudad la vuelve a vender a ${ESCLAVAS.precio}). Las del reto R3 no se venden: solo sirven para el reto.`;
   if (MITAD[c.ref] != null) return `En cualquier ciudad por ${MITAD[c.ref]} dinares.`;
   if (c.ref === 'alfombra') return `Solo en Samarcanda o Isfahán, por ${ALFOMBRA_VENTA.precio} dinares (se deshace: el bazar no la revende). También te saca del Jorasán.`;
   if (USO[c.ref]) return `No se vende. ${USO[c.ref]}`;

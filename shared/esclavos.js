@@ -1,13 +1,15 @@
 // Esclavos (Jorge, 27 de noviembre, solo en el 3D).
 //  - Se compran en Estambul y El Cairo: de carga a 15 dinares (paga 1 dinar por turno) o de pelea y carga a 30 (paga 3 por turno).
 //  - No pesan y cada uno carga 7 objetos más (base.limiteCarga).
-//  - Si al empezar tu turno no te alcanza para su paga, el esclavo se va y desaparece, pero te deja tus cosas: puedes quedar sobrecargado.
+//  - Hay 2 esclavos de carga en cada ciudad que los vende (Jorge, 28 de noviembre); los de pelea, sin tope (base.esclavosEn).
+//  - Si al empezar tu turno no te alcanza para su paga, el esclavo se va y se queda a la venta en la ciudad donde estás (Jorge, 28 de
+//    noviembre: «se queda en la ciudad donde no le hayas podido pagar»), pero te deja tus cosas: puedes quedar sobrecargado.
 //  - Puedes dejarlo en una ciudad: cualquiera que esté ahí lo toma gratis y desde entonces le paga él.
 //  - Con el Lazo de camellero lo amarras en el mercado: 5 dinares por cada turno tuyo (en vez de su paga) y lo recuperas gratis.
-//    Si no te alcanza para el amarre, también se va y desaparece. Nadie más puede tomar un esclavo amarrado.
+//    Si no te alcanza para el amarre, también se va y se queda a la venta en esa ciudad. Nadie más puede tomar un esclavo amarrado.
 //  - En combate, el de pelea sigue la regla 11.3 del reglamento extendido (pelea.js: esclavosArmados).
 //  - No se venden al mercado; un ladrón que te gana se los lleva con lo demás (11.3: «el ladrón los captura»).
-import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo } from './base.js';
+import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo, esclavosEn, sacarEsclavo, dejarEsclavoEn, devolverEsclava, esclavasPorCiudad } from './base.js';
 
 // Esclavas abisinias (Jorge, 28 de noviembre), al empezar el turno de su ama o amo: por cada una paga 2 dinares y gana una «noche de
 // placer» (+1 noche). Si no le alcanza para alguna, esa huye y queda a la venta en el bazar de la ciudad donde está: se anuncia
@@ -18,8 +20,8 @@ export function esclavasInicioTurno(data, e, pid) {
   let pagadas = 0, huyen = 0;
   for (const c of suyas) {
     if (j.dinares >= ESCLAVAS.paga) { j.dinares -= ESCLAVAS.paga; j.noches += ESCLAVAS.noches; pagadas++; continue; }
-    quitarCarta(j, c.uid); huyen++; const ciudad = j.ciudad;
-    (e.esclavasHuidas ||= {})[ciudad] = (e.esclavasHuidas[ciudad] || 0) + 1;
+    quitarCarta(j, c.uid); huyen++;
+    devolverEsclava(e, j.ciudad);      // queda a la venta donde huyó
   }
   if (pagadas) log(e, `${j.nombre} paga ${ESCLAVAS.paga * pagadas} dinares a ${pagadas === 1 ? 'su esclava abisinia' : `sus ${pagadas} esclavas abisinias`} y gana ${pagadas === 1 ? 'una noche de placer' : `${pagadas} noches de placer`}.`, { pid });
   if (huyen) {
@@ -40,19 +42,21 @@ export const amarradosDe = (e, pid) => (e.esclavosAmarrados || []).filter((x) =>
 // Lo que se ve en el mercado de Estambul y El Cairo (objetos.tienda).
 export function enTienda(e, j, cai = 1) {
   if (j.npc) return [];
-  return Object.entries(ESCLAVOS.tipos).filter(([ref]) => ciudadesEsclavo(ref).includes(j.ciudad)).map(([ref, T]) => {
-    const precio = T.precio * cai;
-    return { ref, nombre: ITEMS[ref].nombre, tipo: 'Esclavo', texto: ITEMS[ref].texto, precio, puede: j.dinares >= precio, motivo: j.dinares < precio ? 'No te alcanza' : undefined, donde: ciudadesEsclavo(ref).join(', ') };
+  return Object.entries(ESCLAVOS.tipos).filter(([ref]) => ciudadesEsclavo(ref).includes(j.ciudad) || esclavosEn(e, ref, j.ciudad) > 0).map(([ref, T]) => {
+    const precio = T.precio * cai, n = esclavosEn(e, ref, j.ciudad), hay = n > 0;
+    return { ref, nombre: ITEMS[ref].nombre, tipo: 'Esclavo', texto: ITEMS[ref].texto, precio, stock: Number.isFinite(n) ? n : undefined, puede: hay && j.dinares >= precio,
+      motivo: !hay ? `Agotado: hay ${T.tope} por ciudad` : j.dinares < precio ? 'No te alcanza' : undefined, donde: ciudadesEsclavo(ref).join(', ') };
   });
 }
 export function comprar(e, pid, ref, cai = 1) {
   const j = e.jugadores[pid], T = ESCLAVOS.tipos[ref];
   if (!T) return err('Eso no se vende.');
   if (j.npc) return err('Yafar NPC no compra esclavos.');
-  if (!ciudadesEsclavo(ref).includes(j.ciudad)) return err(`El ${nombreDe({ ref })} solo se vende en ${ciudadesEsclavo(ref).join(', ')}.`);
+  const n = esclavosEn(e, ref, j.ciudad);
+  if (!(n > 0)) return err(ciudadesEsclavo(ref).includes(j.ciudad) ? `Ya no quedan esclavos de carga en ${j.ciudad}: hay ${T.tope} por ciudad.` : `El ${nombreDe({ ref })} solo se vende en ${ciudadesEsclavo(ref).join(', ')}.`);
   const p = T.precio * cai;
   if (j.dinares < p) return err(`Cuesta ${p} dinares.`);
-  j.dinares -= p; darItem(e, j, ref);
+  j.dinares -= p; sacarEsclavo(e, ref, j.ciudad); darItem(e, j, ref);
   log(e, `${j.nombre} compra un ${nombreDe({ ref })} en ${j.ciudad} por ${p} dinares.`, { pid });
   return ok();
 }
@@ -64,16 +68,16 @@ export function inicioTurno(data, e, pid) {
   for (const c of j.mano.filter(esEsclavo)) {
     const paga = ESCLAVOS.tipos[c.ref].paga;
     if (j.dinares >= paga) { j.dinares -= paga; continue; }
-    quitarCarta(j, c.uid); idos.push(nombreDe(c));
-    log(e, `A ${j.nombre} no le alcanza para la paga de su ${nombreDe(c)} (${paga} dinar${paga === 1 ? '' : 'es'}): se va y desaparece, pero le deja sus cosas.`, { pid, aviso: true });
+    quitarCarta(j, c.uid); idos.push(nombreDe(c)); dejarEsclavoEn(e, c.ref, j.ciudad);
+    log(e, `A ${j.nombre} no le alcanza para la paga de su ${nombreDe(c)} (${paga} dinar${paga === 1 ? '' : 'es'}): se va y se queda a la venta en ${j.ciudad}, pero le deja sus cosas.`, { pid, aviso: true });
   }
   for (const x of amarradosDe(e, pid)) {
     if (j.dinares >= ESCLAVOS.amarre) { j.dinares -= ESCLAVOS.amarre; continue; }
-    e.esclavosAmarrados.splice(e.esclavosAmarrados.indexOf(x), 1); idos.push(`${nombreDe(x.carta)} amarrado en ${x.ciudad}`);
-    log(e, `A ${j.nombre} no le alcanza para el amarre de su ${nombreDe(x.carta)} en ${x.ciudad}: se suelta y desaparece.`, { pid, aviso: true });
+    e.esclavosAmarrados.splice(e.esclavosAmarrados.indexOf(x), 1); idos.push(`${nombreDe(x.carta)} amarrado en ${x.ciudad}`); dejarEsclavoEn(e, x.carta.ref, x.ciudad);
+    log(e, `A ${j.nombre} no le alcanza para el amarre de su ${nombreDe(x.carta)} en ${x.ciudad}: se suelta y se queda a la venta en ${x.ciudad}.`, { pid, aviso: true });
   }
   if (idos.length && !j.npc) {
-    const txt = `No te alcanzó para su paga: ${idos.length === 1 ? 'tu ' + idos[0] + ' se fue y desapareció' : 'se fueron y desaparecieron tu ' + idos.join(' y tu ')}. Te dejó tus cosas.`;
+    const txt = `No te alcanzó para su paga: ${idos.length === 1 ? 'tu ' + idos[0] + ' se fue' : 'se fueron tu ' + idos.join(' y tu ')} y se ${idos.length === 1 ? 'quedó' : 'quedaron'} a la venta en esa ciudad. Te ${idos.length === 1 ? 'dejó' : 'dejaron'} tus cosas.`;
     alertaRoja(e, pid, txt);
     if (cargaExcedida(j, e)) info(e, pid, 'Vas sobrecargado', sobrecarga(j, e));
   }
@@ -120,4 +124,22 @@ export function accion(data, e, pid, a) {
     return ok();
   }
   return err('Acción desconocida.');
+}
+
+// Lo que se quedó en una ciudad (Jorge, 28 de noviembre: «en la ventana de ciudad sale que ahí hay uno»): esclavos y esclavas a la venta,
+// los que alguien dejó ahí y los amarrados. Para la ficha de ciudad (HojaCiudad).
+export function enCiudad(e, ciudad) {
+  const r = [], pl = (n, uno, varios) => (n === 1 ? uno : `${n} ${varios}`);
+  for (const [ref, T] of Object.entries(ESCLAVOS.tipos)) {
+    const n = esclavosEn(e, ref, ciudad), suya = ciudadesEsclavo(ref).includes(ciudad), p = T.precio;
+    if (!Number.isFinite(n)) continue;      // los de pelea en Estambul y El Cairo: siempre hay
+    if (n > 0) r.push(`${pl(n, `1 ${ITEMS[ref].nombre.toLowerCase()}`, ref === 'esclavoCarga' ? 'esclavos de carga' : 'esclavos de pelea y carga')} a la venta (${p} dinares)${suya ? '' : ': se quedó aquí'}`);
+    else if (suya) r.push(`Esclavos de carga: agotados (hay ${T.tope} por ciudad)`);
+  }
+  const ea = esclavasPorCiudad(e)[ciudad] || 0;
+  if (ea > 0) r.push(`${pl(ea, '1 esclava abisinia', 'esclavas abisinias')} a la venta (${ESCLAVAS.precio} dinares)${ESCLAVAS.ciudades.includes(ciudad) ? '' : ': ' + (ea === 1 ? 'huyó aquí' : 'huyeron aquí')}`);
+  else if (ESCLAVAS.ciudades.includes(ciudad)) r.push('Esclavas abisinias: agotadas');
+  for (const x of sueltosEn(e, ciudad)) r.push(`${ITEMS[x.carta.ref].nombre} que dejó ${e.jugadores[x.de]?.nombre || 'alguien'} (gratis para quien lo tome)`);
+  for (const x of (e.esclavosAmarrados || []).filter((q) => q.ciudad === ciudad)) r.push(`${ITEMS[x.carta.ref].nombre} amarrado de ${e.jugadores[x.dueno]?.nombre || 'alguien'}`);
+  return r;
 }

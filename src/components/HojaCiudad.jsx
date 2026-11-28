@@ -54,6 +54,10 @@ export default function HojaCiudad({ s, id, onCerrar }) {
           if (!a) return null;
           return <p><b>Armas:</b> {a.length ? a.map((x) => `${x.nombre} ${x.precio}${x.quedan != null ? ` (${x.quedan === 1 ? 'queda 1' : `quedan ${x.quedan}`})` : ''}`).join(' · ') : 'no vende armas'}</p>;
         })()}
+        {(() => {   // Jorge (28 de noviembre): lo que se quedó aquí (vendido, dejado o escapado): animales, esclavos y esclavas
+          const q = s.quedanCiudades?.[id];
+          return q?.length ? <div><b>Quedaron aquí:</b><ul className="retos-ciudad">{q.map((x) => <li key={x}>{x}</li>)}</ul></div> : null;
+        })()}
         {c.retos.length > 0 && <div><b>Retos aquí:</b><ul className="retos-ciudad">{c.retos.map((r) => { const d = retosData.retos.find((x) => x.id === r); const p = textoPremio(r); return <li key={r}>{r} {d?.nombre}{p ? ` — ${p}` : ''}</li>; })}</ul></div>}
         {(() => {   // Jorge (12 de noviembre): solo lo que se vende únicamente en esta ciudad (de los mismos datos del mercado), con su precio
           const solo = objetosRaros(DATA, id).filter((x) => x.soloAqui);
