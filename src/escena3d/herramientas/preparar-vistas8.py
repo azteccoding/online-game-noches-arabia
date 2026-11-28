@@ -34,10 +34,12 @@ EJES = {'6': [190, 198, 190, 205, 190, 195, 140, 170],      # Zubayda V5-Z (24 n
         'EA2': [206, 184, 108, 177, 210, 146, 98, 149],     # esclava abisinia 2 (28 nov, la del cabello rizado suelto): igual
         '2': [202, 175, 151, 162, 200, 188, 134, 175],      # Zein (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\zein\\v1): entre el centro de la cabeza y el del ruedo del vestido
         '3': [166, 157, 129, 161, 167, 146, 100, 139],      # Anís (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\anis\\v1): entre el centro de la cabeza y el de los pies
+        '7': [204, 175, 144, 184, 213, 205, 147, 172],      # Adí (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\adi\\v1): entre el centro del turbante (a 8 % de la altura, debajo de la pluma) y el de los pies
+        '5': [189, 175, 146, 178, 198, 192, 129, 174],      # Sabio Ruyán (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\sabio-ruyan\\v1): entre el centro de la cabeza y el de los pies
         'G': [142, 120, 101, 129, 142, 170, 142, 156]}      # el genio de la lámpara (28 nov, nueve pinturas de Jorge en ilustraciones\\nuevas\\ifrit-genio\\v1; hasta genio_v1 eran siete y los tres cuartos por detrás iban con la de espaldas): entre el centro del turbante y el de la cintura (la cola de humo se curva)
 # Nureddín (24 nov): sus hojas de 360° se arman con armar-hojas-360-nur.py (cinco vistas de su hoja técnica y tres de la hoja nueva)
 # mano que empuña (la derecha de la figura) en la vista de frente: fracción del ancho de la tesela y de la altura
-MANO = {'6': [0.116, 0.506], '1': [0.15, 0.525], '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53], 'G': [0.5, 0.4], '2': [0.06, 0.49], '3': [0.15, 0.53]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
+MANO = {'6': [0.116, 0.506], '1': [0.15, 0.525], '4': [0.085, 0.545], '4t': [0.5, 0.5], 'B': [0.905, 0.53], 'EP': [0.078, 0.533], 'EC': [0.068, 0.535], 'CO': [0.09, 0.52], 'EA1': [0.07, 0.53], 'EA2': [0.07, 0.53], 'G': [0.5, 0.4], '2': [0.06, 0.49], '3': [0.15, 0.53], '7': [0.09, 0.48], '5': [0.13, 0.535]}      # Yafar empuña con la izquierda (a la derecha de la imagen); la bolsa va en el cinturón
 # fracción de arriba de la figura donde se rellena todo hueco (el brillo del yelmo de Nureddín es del gris del papel)
 RELLENO_ARRIBA = {'1': 0.14}
 # Figuras que no van de pie (Jamil sentado tocando, 24 nov): (alto de la tesela, alto de la figura) en píxeles, a la misma escala
