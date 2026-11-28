@@ -142,7 +142,7 @@ export default function Intercambio({ s, onCerrar, inicial = 'comprar', contraDe
                   {con && !suyas.length && <p className="it">{s.jugadores[con]?.nombre} no tiene cartas que se puedan intercambiar.</p>}
                   {suyas.map((c) => <label key={c.i} className="chk"><input type="checkbox" checked={pideObjs.includes(c.i)} onChange={(e) => setPideObjs((o) => (e.target.checked ? [...o, c.i] : o.filter((x) => x !== c.i)))} /> {c.titulo}</label>)}
                 </fieldset>
-                <AvisoTrato ofrece={{ dinares: dinOfrece, noches: nchOfrece }} pide={{ dinares: dinPide, noches: nchPide }} />
+                <AvisoTrato ofrece={{ dinares: dinOfrece, noches: nchOfrece, nombres: vendibles.filter((c) => objs.includes(c.uid)).map((c) => c.datos?.titulo) }} pide={{ dinares: dinPide, noches: nchPide, nombres: suyas.filter((c) => pideObjs.includes(c.i)).map((c) => c.titulo) }} />
                 <button className="btn" type="submit" disabled={!con || (Number(dinOfrece) > 0 && Number(dinOfrece) > yo.dinares) || (Number(nchOfrece) > 0 && Number(nchOfrece) > yo.noches)}>Enviar propuesta</button>
               </form>
             )}

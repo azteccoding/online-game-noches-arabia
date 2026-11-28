@@ -8,7 +8,7 @@ import {
   VERSION_ESTADO, MIN_LECTURA_MS, MIN_DADOS_MS, AUTOCIERRE_DADOS_MS, rnd, dado, dados, suma, barajar, clone, ok, err, ciudadDe, pjDe, objDe, activos, humanosVivos, enCiudad, nombre, log,
   cartaDatos, itemDatos, publicarCarta, robar, siguienteDados, bloqueado, responderPend, vencerPend, tieneItem, tieneEsp, uid, darItem, quitarCarta, recortarMano, pagar, patrimonio,
   eliminar, HOOK, tarifa, ITEMS, mostrarDados, esLibro, valorLibro, valorVino, mostrarDados as _md, CONT, registrar, pedir,
-textoBuscado, nEsclavos,
+textoBuscado, nEsclavos, nochesTratoEsclavas, ESCLAVAS,
 motivoNoSalir,
 apurosZein, enPartida, POR_CIUDAD, EN_BOTIN, copiasPorCiudad, ponerExistencia, sacarExistencia, quitarPrimero, info, puedePrincipal, BURROS, esRutaMar, viajePorMar, HERIDO_BARCO, jambiyaEscondida, jambiyaALaMano, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, huidaCuentaViaje, ciudadCerrada, motivoCerrada, cobrarDeudasAlLlegar, } from './base.js';
 import { atacar, perfil, validarAtaque, anularPelea, deshacerPelea } from './pelea.js';
@@ -1473,6 +1473,15 @@ function responderTrato(data, e, pid, a) {
   for (const c of movA) apurosZein(e, A, c.ref); for (const c of movB) apurosZein(e, B, c.ref);   // Zein vendió sus Dados del Cairo
   recortarMano(data, e, A.id); recortarMano(data, e, B.id);
   if (e.mods.feria && e.mods.feriaVentas !== false) { if (movA.length) A.dinares += 5; if (movB.length) B.dinares += 5; }     // E12: +5 del banco a quien vende un objeto
+  // Jorge (28 de noviembre): vender esclavas abisinias entre jugadores da 50 noches más a los dos, por cada esclava vendida
+  { const esE = (c) => c.tipo === 'item' && c.ref === 'esclava', nA = movA.filter(esE).length, nB = movB.filter(esE).length;
+    const extra = nochesTratoEsclavas(nA, nB, tr.ofrece.dinares, tr.pide.dinares);
+    if (extra) {
+      const n = extra / ESCLAVAS.nochesTrato; A.noches += extra; B.noches += extra;
+      const t = `Por la venta de ${n > 1 ? `${n} esclavas abisinias` : 'una esclava abisinia'}, ${A.nombre} y ${B.nombre} ganan ${extra} noches cada uno.`;
+      log(e, t, { aviso: true });
+      (e.anuncios ||= []).push({ id: ++e.seq, t: e.ahora, para: [A.id, B.id].filter((x) => !e.jugadores[x].npc), texto: `✨ ${t}`, tono: 'ok' });
+    } }
   // Un trato cerrado invalida cualquier otra propuesta pendiente entre los dos (sus condiciones ya no valen).
   for (const id of Object.keys(e.tratos)) { const x = e.tratos[id]; if ((x.de === A.id && x.con === B.id) || (x.de === B.id && x.con === A.id)) delete e.tratos[id]; }
   log(e, `${A.nombre} y ${B.nombre} cierran un trato.`);

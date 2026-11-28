@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { enviar, avisar, useJuego } from '../game/store.js';
 import { ACCIONES } from '../game/protocol.js';
-import { avisosTrato } from '../game/tratos.js';
+import { avisosTrato, notaEsclavas } from '../game/tratos.js';
 
 // Alertas de tratos entre jugadores: a quien recibe una propuesta le sale una tarjeta con el resumen y los botones;
 // a quien la hizo se le avisa si la aceptaron, la rechazaron o le contraofertaron. Si hay dados o una decisión propia
 // en pantalla la tarjeta espera (el botón Mercado palpita mientras tanto).
 // Leyendas rojas «Trato costoso» / «Trato demasiado barato» (src/game/tratos.js).
-export const AvisoTrato = ({ ofrece, pide }) => { const a = avisosTrato(ofrece, pide); return a.length ? <p className="trato-aviso" role="note">{a.map((x) => <span key={x}>⚠ {x}</span>)}</p> : null; };
+export const AvisoTrato = ({ ofrece, pide }) => { const a = avisosTrato(ofrece, pide), esc = notaEsclavas(ofrece, pide); return a.length || esc ? <>{a.length > 0 && <p className="trato-aviso" role="note">{a.map((x) => <span key={x}>⚠ {x}</span>)}</p>}{esc && <p className="trato-esclavas" role="note">✨ {esc}</p>}</> : null; };
 // Cada cosa del trato en su propio renglón y en grande, para que no pasen desapercibidas las noches (Jorge, 8 de noviembre).
 const partesTrato = (x) => [x.dinares ? `${x.dinares} dinares` : '', x.noches ? `${x.noches} noches` : '', ...(x.nombres || [])].filter(Boolean);
 export const LadoTrato = ({ x }) => { const p = partesTrato(x); return p.length ? p.map((t) => <span key={t} className="trato-linea">{t}</span>) : <span className="trato-linea">nada</span>; };

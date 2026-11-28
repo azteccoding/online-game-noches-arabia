@@ -354,6 +354,7 @@ fieldset:disabled { opacity: .5; }
 .trato-confirma p { margin: 0 0 6px; }
 .trato-aviso { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .trato-aviso span { color: #fff; background: #b3202a; border: 1px solid #ff8a8a; border-radius: 8px; padding: 2px 8px; font-size: .85em; font-weight: 700; letter-spacing: .02em; }
+.trato-esclavas { margin: 0 0 8px; color: #fff; background: #2f7a3a; border: 1px solid #8fe0a0; border-radius: 8px; padding: 3px 8px; font-size: .88em; font-weight: 700; }
 .trato-bloque.recibes { background: rgba(31, 90, 58, .55); border: 1px solid #7fd3a0; }
 .trato-bloque.entregas { background: rgba(120, 30, 30, .45); border: 1px solid #ffb3b3; }
 .btn.trato-pendiente { animation: pulso-oro 1.4s ease-in-out infinite; border-color: #ffd36b; }

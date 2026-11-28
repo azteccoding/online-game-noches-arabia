@@ -6351,5 +6351,18 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(!g.act(a, { t: 'vender', uid: v1.uid }).ok, 'fuera de Yemen, El Cairo y Basra no se vende');
   mio('Yemen'); A.dinares = 0; const antes = BASE.esclavasEnBazar(e); { const r = g.act(a, { t: 'vender', uid: v1.uid }); assert.ok(r.ok, r.error); }
   assert.ok(A.dinares > 0 && A.dinares <= 15, '15 menos el impuesto'); assert.equal(BASE.esclavasEnBazar(e), antes + 1);
+  // trato entre jugadores: vender una esclava da 50 noches a los dos y se avisa antes (nota verde) y después (anuncio)
+  {
+    const { notaEsclavas } = await import('../src/game/tratos.js');
+    A.ciudad = 'Damasco'; B.ciudad = 'Damasco'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; A.dinares = 0; B.dinares = 40;
+    const v2 = A.mano.find((x) => x.ref === 'esclava'); const nA = A.noches, nB = B.noches;
+    { const r = g.act(a, { t: 'proponerTrato', con: b, ofrece: { dinares: 0, objetos: [v2.uid] }, pide: { dinares: 20 } }); assert.ok(r.ok, r.error); }
+    const tr = Object.values(e.tratos)[0]; assert.match(notaEsclavas(tr.ofrece, tr.pide), /los dos ganan 50 noches/, 'la propuesta avisa a los dos');
+    assert.equal(notaEsclavas({ nombres: ['Esclava abisinia'] }, { dinares: 0 }), '', 'regalarla no es venderla');
+    { const r = g.act(b, { t: 'responderTrato', id: tr.id, ok: true }); assert.ok(r.ok, r.error); }
+    assert.ok(tieneItem(B, 'esclava'));
+    assert.equal(A.noches, nA + 50); assert.equal(B.noches, nB + 50, 'los dos ganan 50 noches');
+    assert.ok(e.anuncios.some((x) => x.tono === 'ok' && x.para.includes(a) && x.para.includes(b) && /ganan 50 noches cada uno/.test(x.texto)), 'anuncio a los dos');
+  }
   console.log('esclavas abisinias OK');
 }
