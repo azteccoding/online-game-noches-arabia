@@ -215,15 +215,15 @@ export function validarAtaque(data, e, pid, a, { npc = false } = {}) {
   const pa = perfil(data, e, pid);
   if (a.tipo === 'robo') {
     if (data.config.sinRobarPrimerasRondas && e.ronda <= data.config.primerosTurnosSinMatar && !libre) return err('Nadie puede robar en las 2 primeras rondas.');
-    if (j.pj === '1') return err('Nur al Din no puede robar.');
-    // Jorge (8 de noviembre): a Nur al Din sí le pueden robar como a cualquiera (se defiende con su cimitarra entrenada).
+    if (j.pj === '1') return err('Nureddín no puede robar.');
+    // Jorge (8 de noviembre): a Nureddín sí le pueden robar como a cualquiera (se defiende con su cimitarra entrenada).
     if (!pa.armas.length) return err('Para robar necesitas un arma que puedas usar aquí.');   // Jorge (28 de noviembre): también Yafar NPC
   }
   if (a.tipo === 'matar') {
     if (e.ronda <= data.config.primerosTurnosSinMatar && !libre) return err('Nadie puede matar en las 2 primeras rondas.');
     if (j.ciudad === 'Bagdad') return err('En Bagdad no se puede atacar a muerte, ni con el Firmán del Califa.');   // Jorge (28 de noviembre)
     if (npc && !pa.armas.length) return err('Para matar necesitas un arma que puedas usar aquí.');   // Jorge (28 de noviembre): todos necesitan arma, también Yafar NPC
-    if (!npc && !(pa.armas.length && (pa.destreza || j.pj === '1'))) return err(j.pj === '1' ? 'Para matar necesitas un arma que puedas usar aquí.' : 'Para matar necesitas un arma y destreza (la general de Estambul o un arma entrenada): sin ella solo puedes robar.');   // Nur al Din, guerrero: ataca a muerte sin destreza
+    if (!npc && !(pa.armas.length && (pa.destreza || j.pj === '1'))) return err(j.pj === '1' ? 'Para matar necesitas un arma que puedas usar aquí.' : 'Para matar necesitas un arma y destreza (la general de Estambul o un arma entrenada): sin ella solo puedes robar.');   // Nureddín, guerrero: ataca a muerte sin destreza
   }
   if (a.tipo === 'duelo' && tieneEsp(d, 'K1')) return err('Quien porta el Ejército de Kanmakán no puede ser desafiado a duelo.');
   return ok();
@@ -342,7 +342,7 @@ export function fuerzaVisible(data, e, pid, rol) {
   if (rol === 'def' && tieneObj(j, 'OB04')) f += 1;   // el escudo le resta 1 al atacante, siempre (Jorge, 28 nov, 10:16)
   return f;
 }
-// Rechazar un duelo exige pagar completo: 20 dinares (o lo que pida Nur al Din); sin eso solo queda aceptar.
+// Rechazar un duelo exige pagar completo: 20 dinares (o lo que pida Nureddín); sin eso solo queda aceptar.
 export const puedePagarRechazo = (data, d, pedirNur) => (pedirNur ? d.dinares >= pedirNur.dinares && d.noches >= pedirNur.noches : d.dinares >= data.config.duelo.rechazo);
 export function yafarNPCRechaza(data, e, yafar, retador) {
   const Y = e.jugadores[yafar];

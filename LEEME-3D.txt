@@ -19,7 +19,7 @@ CÓMO ABRIRLO EN ESTA PC
   separada de la del 2D. PIN del banco en local: 1234.
 
 PARTIDA DE MUESTRA CON LOS OCHO PERSONAJES
-  Doble clic en PROBAR-3D-PERSONAJES.bat y abre http://localhost:8081. Entra con el nombre Jorge (llevas a Nur al Din y es tu turno).
+  Doble clic en PROBAR-3D-PERSONAJES.bat y abre http://localhost:8081. Entra con el nombre Jorge (llevas a Nureddín y es tu turno).
   Los ocho personajes están en Bagdad. Los demás jugadores se llaman Carolina (Zubayda), Papá Jorge (Ruyán), Mamá Isabel (Zein),
   Abuelo Fabi (Adí), Jugador 6 (Anís), Jugador 7 (Jamil) y Jugador 8 (Yafar). Para mover a otro, abre una ventana de incógnito
   y entra con su nombre. Esta partida se guarda aparte, en juego-3d\datos-personajes, y no toca la tuya.

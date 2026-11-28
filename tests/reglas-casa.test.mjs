@@ -1246,12 +1246,12 @@ for (let k = 0; k < 6; k++) {
   { const { flecha } = prep('robo', 3, true); assert.match(flecha.resumen.join(' '), /falla/, 'con destreza en el arco, un 3 falla'); }
 }
 
-// Nur al Din (regla de Jorge, 7 de noviembre): empieza entrenado solo con la cimitarra (como si ya hubiera hecho R18), sin destreza general;
+// Nureddín (regla de Jorge, 7 de noviembre): empieza entrenado solo con la cimitarra (como si ya hubiera hecho R18), sin destreza general;
 // la destreza de Estambul (R25) y las demás armas las entrena como cualquiera
 {
   const g = partida(['1', '4']); assert.ok(g.iniciar().ok);
   const e = g.e, [n] = g.ids, N = e.jugadores[n];
-  assert.equal(N.destreza, false, 'Nur al Din no empieza con destreza general');
+  assert.equal(N.destreza, false, 'Nureddín no empieza con destreza general');
   assert.equal(N.extra.entrenado?.cimitarra, true, 'empieza con la cimitarra entrenada');
   assert.ok(tieneItem(N, 'cimitarra'));
   turnoDe(e, n, 'Isfahán'); N.ciudad = 'Isfahán'; e.turno.fase = 'acciones'; N.dinares = 200;
@@ -1260,13 +1260,13 @@ for (let k = 0; k < 6; k++) {
   assert.ok(g.act(n, { t: 'reto', id: 'R25' }).ok, 'la destreza la aprende en Estambul'); N.turnos++; recibirDestreza(data, e, n); N.pierdeTurno = 0; assert.ok(N.destreza);
   darItem(e, N, 'alfanje'); turnoDe(e, n, 'Aleppo'); N.ciudad = 'Aleppo'; e.turno.fase = 'acciones';
   assert.ok(g.act(n, { t: 'reto', id: 'R42' }).ok, 'el alfanje lo entrena normal'); e.ronda++; recibirDestreza(data, e, n); assert.ok(N.extra.entrenado.alfanje);
-  // por ser guerrero, Nur al Din puede atacar a muerte sin destreza; los demás no
+  // por ser guerrero, Nureddín puede atacar a muerte sin destreza; los demás no
   const h = partida(['1', '4', '7']); assert.ok(h.iniciar().ok);
   const f = h.e, [nur, jam, adi] = h.ids;
   for (const id of h.ids) f.jugadores[id].ciudad = 'Damasco';
   f.ronda = 4; f.mods = {}; turnoDe(f, nur, 'Damasco'); f.turno.fase = 'acciones';
   assert.equal(f.jugadores[nur].destreza, false);
-  assert.ok(h.act(nur, { t: 'atacar', tipo: 'matar', objetivo: jam }).ok, 'Nur al Din ataca a muerte sin destreza');
+  assert.ok(h.act(nur, { t: 'atacar', tipo: 'matar', objetivo: jam }).ok, 'Nureddín ataca a muerte sin destreza');
   const g2 = partida(['7', '4']); assert.ok(g2.iniciar().ok);
   const f2 = g2.e, [a2, b2] = g2.ids; for (const id of g2.ids) f2.jugadores[id].ciudad = 'Damasco';
   darItem(f2, f2.jugadores[a2], 'cimitarra'); f2.jugadores[a2].destreza = false;
@@ -1820,7 +1820,7 @@ for (let k = 0; k < 6; k++) {
   assert.ok(B.noches >= 20); assert.equal(B.dinares, 10); assert.equal(R.noches, 180);
 }
 
-// Nur al Din (Jorge, 8 de noviembre): a él sí le pueden robar como a cualquiera; él no puede robar a nadie.
+// Nureddín (Jorge, 8 de noviembre): a él sí le pueden robar como a cualquiera; él no puede robar a nadie.
 {
   const g = partida(['1', '4']); assert.ok(g.iniciar().ok);
   const e = g.e, [n, b] = g.ids, N = e.jugadores[n], B = e.jugadores[b];
@@ -2121,7 +2121,7 @@ for (let k = 0; k < 6; k++) {
   const { tienda } = await import('../shared/objetos.js');
   const g = partida(['1', '7']); assert.ok(g.iniciar().ok);
   const e = g.e, [a, b] = g.ids, A = e.jugadores[a];
-  assert.equal(nCarga(A), 1, 'Nur al Din empieza con su cimitarra: cuenta 1'); assert.equal(motivoNoSalir(e, A), null, 'nadie queda bloqueado al iniciar');
+  assert.equal(nCarga(A), 1, 'Nureddín empieza con su cimitarra: cuenta 1'); assert.equal(motivoNoSalir(e, A), null, 'nadie queda bloqueado al iniciar');
   A.ciudad = 'Damasco'; A.dinares = 500; A.mano = A.mano.filter((c) => c.tipo !== 'objeto' && !['caballo', 'camello', 'burro'].includes(c.ref));
   darItem(e, A, 'alfanje'); darItem(e, A, 'vino', { ronda: 1 }); darItem(e, A, 'vino', { ronda: 1 });
   darItem(e, A, 'arco'); darItem(e, A, 'jambiya'); darItem(e, A, 'flechas');
@@ -2859,7 +2859,7 @@ for (let k = 0; k < 6; k++) {
   const g = partida(['1', '4']); assert.ok(g.iniciar().ok);
   const e = g.e, [nur, jam] = g.ids, N = e.jugadores[nur], J = e.jugadores[jam];
   for (const x of [N, J]) { x.ciudad = 'Isfahán'; x.dinares = 100; }
-  // Nur al Din empieza con la cimitarra entrenada: en Isfahán R18 se ve, apagado con el motivo
+  // Nureddín empieza con la cimitarra entrenada: en Isfahán R18 se ve, apagado con el motivo
   turnoDe(e, nur, 'Isfahán'); e.turno.fase = 'acciones';
   const r18 = vistaDe(e, nur).acciones.find((x) => x.k === 'reto' && x.id === 'R18');
   assert.ok(r18 && r18.bloqueado === 'Ya entrenaste con cimitarra.', 'Nur ve R18 apagado: ya entrenado');

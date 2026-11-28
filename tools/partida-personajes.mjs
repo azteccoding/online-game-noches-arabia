@@ -13,7 +13,7 @@ import { cargarDatos } from '../server/datos.js';
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const salida = path.resolve(process.argv[2] || path.join(RAIZ, 'datos-personajes', 'partida.json'));
 const data = cargarDatos();
-// jugador → personaje (1 Nur al Din, 2 Zein, 3 Anís, 4 Jamil, 5 Ruyán, 6 Zubayda, 7 Adí, B Yafar)
+// jugador → personaje (1 Nureddín, 2 Zein, 3 Anís, 4 Jamil, 5 Ruyán, 6 Zubayda, 7 Adí, B Yafar)
 const MESA = [['Jorge', '1'], ['Carolina', '6'], ['Papá Jorge', '5'], ['Mamá Isabel', '2'], ['Abuelo Fabi', '7'], ['Jugador 6', '3'], ['Jugador 7', '4'], ['Jugador 8', 'B']];
 
 for (let semilla = 1; semilla < 5000; semilla++) {

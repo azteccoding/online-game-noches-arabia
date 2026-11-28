@@ -127,7 +127,7 @@ const leer = (g, pid, carta) => assert.ok(g.act(pid, { t: 'leido', nro: carta.nr
 }
 
 {
-  // Personajes en la ciudad: EJ17 (Nur al Din) devuelve el alojamiento; EJ47 reparte la inscripción
+  // Personajes en la ciudad: EJ17 (Nureddín) devuelve el alojamiento; EJ47 reparte la inscripción
   const g = partida(['1', '7', '5']); const { e } = g;
   const nur = e.orden.find((i) => e.jugadores[i].pj === '1');
   let t;

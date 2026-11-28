@@ -17,7 +17,7 @@
 //    al detenerse se asienta en una sola pintura, nítida;
 //  · donde una pintura cubre y la otra no (orillas), esa orilla aparece o se va poco a poco, nunca de golpe;
 //  · la sombra la echa la cáscara tal como se ve (de cara a quien mira y deformada), no la pintura fija a su ángulo: ya no brinca.
-// Tercera vuelta (Jorge, el mismo día: «Nur al Din da saltos fuertes y hasta su brazo derecho se cambia de lugar… quizá aumentando
+// Tercera vuelta (Jorge, el mismo día: «Nureddín da saltos fuertes y hasta su brazo derecho se cambia de lugar… quizá aumentando
 // la velocidad se notaría menos la transición o quizá desvaneciendo más rápido»). Las pinturas no tienen los brazos en el mismo
 // sitio y, mezcladas a lo largo de medio giro, se veían dos brazos un buen rato. Ahora la mezcla ocupa solo la quinta parte del
 // camino entre dos pinturas (ORILLA) y puede durar tan poco como 70 ms (FUNDIDO); y el monito gira más aprisa (fichas.js).

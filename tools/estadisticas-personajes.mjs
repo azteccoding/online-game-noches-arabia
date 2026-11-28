@@ -26,7 +26,7 @@ let simular;
 try { ({ simular } = await import(pathToFileURL(tmp).href)); } finally { fs.rmSync(tmp, { force: true }); }
 
 const N = Number(process.argv[2] || 300);
-const NOMBRES = { 1: 'Nur al Din', 2: 'Zein', 3: 'Anís', 4: 'Jamil', 5: 'Ruyán', 6: 'Zubayda', 7: 'Adí', B: 'Yafar (jugador)' };
+const NOMBRES = { 1: 'Nureddín', 2: 'Zein', 3: 'Anís', 4: 'Jamil', 5: 'Ruyán', 6: 'Zubayda', 7: 'Adí', B: 'Yafar (jugador)' };
 const CONFIGS = [
   { cfg: { jugadores: 4 }, etq: '4 jugadores (uno lleva a Yafar)' },
   { cfg: { jugadores: 3, conYafar: false }, etq: '3 con Yafar NPC' },

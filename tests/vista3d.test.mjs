@@ -53,7 +53,7 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   const [nur, jamil] = ids;
   const v = vista(data, e, jamil);
   assert.ok(v.e3d && v.e3d.jugadores[nur], 'la vista trae los datos de la capa 3D');
-  assert.equal(v.e3d.jugadores[nur].arma, 'cimitarra', 'Nur al Din empieza con cimitarra');
+  assert.equal(v.e3d.jugadores[nur].arma, 'cimitarra', 'Nureddín empieza con cimitarra');
   assert.equal(v.e3d.jugadores[jamil].arma, '', 'Jamil empieza sin armas');
   assert.equal(v.e3d.jugadores[jamil].transporte, null);
   assert.equal(v.e3d.pelea, null);
@@ -95,7 +95,7 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   if (r.ok && e.pelea) {
     const v3 = vista3d(data, e), P = v3.pelea;
     assert.equal(P.atk, atk); assert.equal(P.def, def); assert.equal(P.tipo, 'duelo');
-    assert.equal(v3.jugadores[nur].armaPelea, 'cimitarra', 'en Damasco Nur al Din pelea con su cimitarra');
+    assert.equal(v3.jugadores[nur].armaPelea, 'cimitarra', 'en Damasco Nureddín pelea con su cimitarra');
     assert.equal(typeof P.n, 'number'); assert.equal(P.viva, true);
     // Con dados por tirar, la vista congelada solo adelanta la pelea (para animar el choque antes de los dados), nada más.
     const antes = vista(data, e, atk);
@@ -130,7 +130,7 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   // dos esclavos siguen siendo un solo monito (el dato es sí o no)
   darItem(e, e.jugadores[jamil], 'esclavoPelea');
   assert.equal(vista3d(data, e).jugadores[jamil].esclavo, true);
-  // Nur al Din tiene destreza con su cimitarra: el esclavo solo pelea si hay un arma de más, y pelea con esa (caso 2)
+  // Nureddín tiene destreza con su cimitarra: el esclavo solo pelea si hay un arma de más, y pelea con esa (caso 2)
   darItem(e, e.jugadores[nur], 'esclavoPelea');
   let N = vista3d(data, e).jugadores[nur];
   assert.equal(N.esclavo, true); assert.equal(N.esclavoArma, '', 'con una sola arma, la usa su amo');

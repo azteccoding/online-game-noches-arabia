@@ -65,7 +65,7 @@ function Atacar({ s, a }) {
   return (
     <div className="accion-fila">
       <div className="accion-txt"><b>{t}…</b><small>{ayuda}</small>
-        {nur && <small>Nur al Din (honor): puedes pedir una indemnización si ganas.</small>}
+        {nur && <small>Nureddín (honor): puedes pedir una indemnización si ganas.</small>}
         {a.tipo === 'duelo' && mi.herido && <small className="aviso-mal">Estás herido: si pierdes este duelo, mueres.</small>}
         {a.tipo === 'duelo' && obj && s.jugadores[obj]?.herido && <small className="aviso-bien">{s.jugadores[obj].nombre} está herido: si ganas tú, muere.</small>}
         {a.bloqueado && <small className="error">{a.bloqueado}</small>}</div>

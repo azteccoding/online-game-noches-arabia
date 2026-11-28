@@ -81,7 +81,7 @@ export function simular({ jugadores = 4, semilla = 1, rapido = true, maxPasos = 
     if (D.pj === 'B' && tipo !== 'robo') return [3, 'explota:ataca a Yafar (blanco de todos)'];
     if (A.pj === 'B') return [1 + Math.min(3, D.dinares / 20), 'fortaleza:Yafar ataca con jambiya y destreza' + (A.ciudad === 'Bagdad' ? ' (con su Firmán en Bagdad)' : '')];
     if (['2', '5'].includes(D.pj) && sinDestreza(D)) return [3, 'explota:ataca a Zein o Ruyán (sin destreza)'];
-    if (tipo === 'robo' && D.pj === '1') return [2.5, 'explota:roba a Nur al Din'];
+    if (tipo === 'robo' && D.pj === '1') return [2.5, 'explota:roba a Nureddín'];
     if (tipo === 'robo' && desarmado(D)) return [2.5, 'explota:roba a quien va sin armas'];
     if (tipo === 'duelo' && A.pj === '1' && (desarmado(D) || sinDestreza(D))) return [2.5, 'fortaleza:Nur reta a duelo a quien va sin armas o sin destreza'];
     if (tipo === 'duelo' && A.pj === '1' && HONOR.includes(A.ciudad)) return [2, 'fortaleza:Nur reta en su ciudad de honor'];
@@ -154,7 +154,7 @@ export function simular({ jugadores = 4, semilla = 1, rapido = true, maxPasos = 
       if (m === 0) return 0.01;
       let w = base * (m > 1 ? 2.5 : 1);
       if (j.pj === 'B') w *= j.ciudad === 'Bagdad' ? 3 : 2;                                   // Yafar: jambiya, destreza y Firmán
-      if (j.pj === '1' && x.tipo === 'duelo') w *= 2;                                         // Nur al Din reta a duelo
+      if (j.pj === '1' && x.tipo === 'duelo') w *= 2;                                         // Nureddín reta a duelo
       return w;
     }
     if (x.k === 'viajar') {
@@ -324,7 +324,7 @@ export function simular({ jugadores = 4, semilla = 1, rapido = true, maxPasos = 
         if (jb.pj === 'B' && !tieneItem(jb, 'arco') && jb.dinares >= 25) op.push([{ ref: 'arco' }, 2]);
         // Jorge (20 de noviembre): armas, papel amate y alforja para todos
         if (!tieneItem(jb, 'jambiya') && jb.dinares >= 20) op.push([{ ref: 'jambiya' }, ['2', '6'].includes(jb.pj) ? 6 : desarmado(jb) ? 1.5 : 0.3]);   // Zein (destreza en jambiya) y Zubayda (la esconde) primero
-        if (jb.pj === '1' && !tieneItem(jb, 'cimitarra') && jb.dinares >= 45) op.push([{ ref: 'cimitarra' }, 4]);   // Nur al Din ya está entrenado con la cimitarra
+        if (jb.pj === '1' && !tieneItem(jb, 'cimitarra') && jb.dinares >= 45) op.push([{ ref: 'cimitarra' }, 4]);   // Nureddín ya está entrenado con la cimitarra
         if (!['2', '5', '6'].includes(jb.pj) && desarmado(jb) === false && !tieneItem(jb, 'alfanje') && !tieneItem(jb, 'cimitarra') && jb.dinares >= 60) op.push([{ ref: 'alfanje' }, 1]);
         if (!tieneItem(jb, 'amate') && jb.dinares >= 50) op.push([{ ref: 'amate' }, 1]);   // para esconder dinares
         if (c === 'Basra' && !['burro', 'camello', 'caballo', 'caballoMongol'].some((r) => tieneItem(jb, r)) && !tieneItem(jb, 'alforja') && nCarga(jb) >= 5 && jb.dinares >= 15) op.push([{ ref: 'alforja' }, 2]);
