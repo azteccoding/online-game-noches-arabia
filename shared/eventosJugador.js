@@ -250,7 +250,7 @@ const EFECTOS = {
     return `la mesa paga ${total} dinares de inscripción: ${reparte.join(' y ')}.`;
   },
   // Jorge (28 de noviembre): «una EJ que te mande al Jorasán pero que ahí te encuentres un dromedario (camello) al salir de ahí exitosamente»
-  EJ49: ({ e, j }) => { alJorasan(e, j); j.extra.ejDromedario = true; return 'va al Jorasán; si sale con vida, el dromedario sale con él y gana un camello.'; },
+  EJ49: ({ e, j }) => { alJorasan(e, j); j.extra.ejDromedario = true; return 'va al Jorasán; si sale con vida, el camello del Jorasán sale con él y es suyo.'; },
   // Jorge (28 de noviembre): con Lazo de camellero, Red de pescador u Odre de agua, par = un camello viejo (le queda 1 turno)
   EJ50: ({ data, e, j }) => {
     const con = conQueAtrapa(j); if (!con) return 'no trae lazo, red ni odre: no pasa nada.';
@@ -290,8 +290,8 @@ export function dromedarios(data, e) {
     if (j.eliminado) { j.extra.ejDromedario = false; continue; }
     if (j.perdido || j.ciudad === 'Jorasán') continue;
     j.extra.ejDromedario = false; darAnimal(data, e, j, 'camello');
-    log(e, `El dromedario del Jorasán sale con ${j.nombre}: ahora es su camello.`, { pid: j.id, aviso: true });
-    if (!j.npc) info(e, j.id, 'El dromedario del Jorasán', 'Saliste del Jorasán y el dromedario salió contigo: ganas un camello.');
+    log(e, `El camello del Jorasán sale con ${j.nombre}: ahora es suyo.`, { pid: j.id, aviso: true });
+    if (!j.npc) info(e, j.id, 'El camello del Jorasán', 'Saliste del Jorasán y el camello salió contigo: ahora es tuyo.');
   }
 }
 function alJorasan(e, j) {

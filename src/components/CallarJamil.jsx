@@ -22,8 +22,8 @@ export default function CallarJamil({ s }) {
     <div className="callar-jamil">
       {abierto && (
         <div className="callar-aviso" role="alertdialog" aria-label="Que se calle Jamil">
-          <p><b>Que se calle:</b> si al final de la votación más de la mitad de los demás jugadores lo pidió, {jamil} deja de tocar y termina su turno.</p>
-          <p><b>Dejarlo tocar:</b> si no lo callan, {jamil} gana {v.premio.noches} noches y {v.premio.dinares} dinares. Si no votas a tiempo, cuenta como que siga.</p>
+          <p><b>Que se calle:</b> si al final de la votación más de la mitad de los demás jugadores lo pidió, {jamil} deja de tocar, termina su turno y se queda solo con 1 dinar y 1 noche por tocar.</p>
+          <p><b>Dejarlo tocar:</b> si no lo callan, {jamil} gana {v.premio.noches} noches y {v.premio.dinares} dinares más: en total, {v.premio.noches + 1} noches y {v.premio.dinares + 1} dinares. Si no votas a tiempo, cuenta como que siga.</p>
           <p>Los votos se cuentan cuando ya votaron todos o se acaba el tiempo.</p>
           {v.votoNpc && <p>{v.votoNpc} ya votó que se calle.</p>}
           <p className="it">{cuenta} · quedan {resta} s</p>

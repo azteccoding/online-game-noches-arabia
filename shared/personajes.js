@@ -206,13 +206,13 @@ export function revisarVotoLaud(e, vencido = false) {
   if (!vencido && vs.length && votaron < vs.length) return null;      // faltan votos y todavía hay tiempo
   if (vs.length && callan * 2 > vs.length) {
     e.votoLaud = null;
-    log(e, `Callaron a ${j.nombre} (${callan} de ${vs.length} lo ${callan === 1 ? 'pidió' : 'pidieron'}): deja de tocar y termina su turno.`, { pid: v.pid, aviso: true });
+    log(e, `Callaron a ${j.nombre} (${callan} de ${vs.length} lo ${callan === 1 ? 'pidió' : 'pidieron'}): deja de tocar y termina su turno; se queda solo con ${LAUD.dinares} dinar y ${LAUD.noches} noche por tocar.`, { pid: v.pid, aviso: true });
     return 'callado';
   }
   e.votoLaud = null;
   if (!vs.length) return null;                                   // se quedó sin público: ni castigo ni premio
   j.noches += LAUD.sigue.noches; j.dinares += LAUD.sigue.dinares;
-  log(e, `Dejaron tocar a ${j.nombre} (${callan ? `${callan} de ${vs.length} ${callan === 1 ? 'quiso' : 'quisieron'}` : 'nadie quiso'} callarlo): gana ${LAUD.sigue.noches} noches y ${LAUD.sigue.dinares} dinares.`, { pid: v.pid, aviso: true });
+  log(e, `Dejaron tocar a ${j.nombre} (${callan ? `${callan} de ${vs.length} ${callan === 1 ? 'quiso' : 'quisieron'}` : 'nadie quiso'} callarlo): gana ${LAUD.sigue.noches} noches y ${LAUD.sigue.dinares} dinares más; en total, ${LAUD.noches + LAUD.sigue.noches} noches y ${LAUD.dinares + LAUD.sigue.dinares} dinares.`, { pid: v.pid, aviso: true });
   return 'sigue';
 }
 export function vistaVotoLaud(e, pid) {
@@ -221,6 +221,7 @@ export function vistaVotoLaud(e, pid) {
   const npc = vs.find((id) => e.jugadores[id].npc && v.callan[id]);
   return { pid: v.pid, t0: v.t0, limiteMs: v.limiteMs, total: vs.length, callan: vs.filter((id) => v.callan[id] === true).length, votaron: vs.filter((id) => v.callan[id] !== undefined).length, votas: vs.includes(pid) && !e.jugadores[pid]?.npc, yaVote: v.callan[pid] !== undefined, miVoto: v.callan[pid] ?? null, premio: LAUD.sigue, votoNpc: npc ? e.jugadores[npc].nombre : null };
 }
+// Jorge (28 de noviembre, otra vez): «si gana la votación gana 6 dinares y 6 noches, si no la gana solo 1 dinar y 1 noche» = 1 + 5 extra.
 export const LAUD = { noches: 1, dinares: 1, sigue: { noches: 5, dinares: 5 }, votoMs: 40000, piezas: { 1: 40000, 2: 22000 } };   // votoMs: lo que dura su canción, 40 segundos (Jorge, 24 de noviembre); piezas: lo que dura cada una de las dos que puede tocar, que es también lo que dura la votación  ·   // Jorge (24 de noviembre): tocar el laúd da 1 noche y 1 dinar y gasta la acción principal
 const SIN_LAUD = 'No tienes tu laúd: recupéralo para volver a tocar';
 // Partidas que empezaron antes de que el laúd fuera una carta: Jamil lo recibe al empezar su siguiente turno (una sola vez por partida).
