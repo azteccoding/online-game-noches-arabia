@@ -47,39 +47,44 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
   geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.boundingSphere.radius *= 1.2;
   const mat = new THREE.MeshStandardMaterial({ map: textura, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, metalness: 0, envMapIntensity: 0.5, ...material });
   const malla = new THREE.Mesh(geo, mat); malla.castShadow = true; malla.receiveShadow = true;
-  // --- caras de frente, de atrás y de tres cuartos por delante
-  // cara: 0 = el modelo · 1 = de frente · −1 = de atrás · 2 = tres cuartos por delante del lado +X (la pintura tal cual: en la
-  // hoja mira a la izquierda, como el perfil) · 3 = tres cuartos del lado −X (la misma pintura en espejo)
+  // --- caras pintadas: de frente, de atrás y de tres cuartos
+  // Cada cara mira hacia un ángulo alrededor del animal (az: 0 = de frente, positivo = del lado +X, que es el que la hoja pinta de
+  // perfil con la cabeza a la izquierda). tres / tresAtras: tres cuartos por delante / por detrás con la cabeza a la izquierda
+  // (lado +X); tresDer / tresAtrasDer, las del otro lado (Jorge, 29 nov: hoja completa del caballo). Si un lado no tiene su
+  // pintura, va la del otro en espejo. Todas miden de alto lo que el modelo (las de una hoja suelta vienen a otra escala).
+  // cara: 0 = el modelo; si no, el ángulo de la cara que se ve, en grados (la de frente, 360).
   const tarjetas = [], avisos = []; let cara = 0;
-  const tarjeta = (lado, codigo, giro, espejo, z) => {
-    const c = caras[lado], w = c.w * k, h = c.h * k, g2 = new THREE.PlaneGeometry(w, h); g2.translate(0, h / 2, 0);
+  const tarjeta = (lado, grados, espejo, z) => {
+    const c = caras[lado], h = th * k, w = h * c.w / c.h, g2 = new THREE.PlaneGeometry(w, h); g2.translate(0, h / 2, 0);
     if (espejo) { const u = g2.attributes.uv; for (let q = 0; q < u.count; q++) u.setX(q, 1 - u.getX(q)); }
     const m2 = new THREE.MeshStandardMaterial({ map: texturaPintada(`${clave}-${lado}`), alphaTest: 0.5, roughness: 0.8, metalness: 0, envMapIntensity: 0.5, ...material });
-    const t = new THREE.Mesh(g2, m2); t.position.z = z; t.rotation.y = giro;
-    t.visible = false; t.castShadow = false; t.receiveShadow = true; malla.add(t); tarjetas.push({ t, codigo, g2, m2 });
+    const t = new THREE.Mesh(g2, m2); t.position.z = z; t.rotation.y = grados * Math.PI / 180;
+    t.visible = false; t.castShadow = false; t.receiveShadow = true; malla.add(t); tarjetas.push({ t, codigo: grados || 360, az: grados * Math.PI / 180, g2, m2 });
   };
   if (caras && clave) {
     const zDe = (sentido) => (cx - (datos.panza != null ? (sentido > 0 ? datos.del_[0] : datos.tra[0]) : cx - sentido * tw * 0.25)) * k;
-    if (caras.frente) tarjeta('frente', 1, 0, false, zDe(1));      // de pie a la altura de las patas delanteras
-    if (caras.atras) tarjeta('atras', -1, Math.PI, false, zDe(-1));      // a la de las traseras
-    if (caras.tres) { tarjeta('tres', 2, Math.PI / 4, false, 0); tarjeta('tres', 3, -Math.PI / 4, true, 0); }      // por el centro, girada 45°
+    if (caras.frente) tarjeta('frente', 0, false, zDe(1));      // de pie a la altura de las patas delanteras
+    if (caras.atras) tarjeta('atras', 180, false, zDe(-1));      // a la de las traseras
+    // las de tres cuartos, por el centro y giradas
+    for (const [izq, der, g] of [['tres', 'tresDer', 45], ['tresAtras', 'tresAtrasDer', 135]]) {
+      if (caras[izq]) tarjeta(izq, g, false, 0); else if (caras[der]) tarjeta(der, g, true, 0);
+      if (caras[der]) tarjeta(der, -g, false, 0); else if (caras[izq]) tarjeta(izq, -g, true, 0);
+    }
   }
   if (tarjetas.length) {
-    // Ángulo de la cámara alrededor del animal (0 = de frente): de frente hasta 22,5°, tres cuartos hasta 67,5°, de lado el modelo,
-    // y de atrás desde 157,5° (sin tres cuartos, de frente hasta 29°). Cada vista se queda 3,5° de más antes de soltarla, para
-    // que no titile en el límite. Desde muy arriba (más de 57°), siempre el modelo.
-    const ojo = new THREE.Vector3(), hay = (c) => tarjetas.some((o) => o.codigo === c), conTres = hay(2), F = conTres ? 0.39 : 0.5, T = 1.18, B = Math.PI - 0.39, H = 0.06;
-    const sector = (az) => { const a = Math.abs(az); return a < F && hay(1) ? 1 : a > B && hay(-1) ? -1 : conTres && a < T ? (az > 0 ? 2 : 3) : 0; };
-    const sigue = (c, az) => {      // la vista de turno, con su margen
-      const a = Math.abs(az);
-      if (c === 1) return a < F + H; if (c === -1) return a > B - H;
-      if (c === 2 || c === 3) return (c === 2) === (az > 0) && a > F - H && a < T + H;
-      return a > (conTres ? T : F) - H && (a < B + H || !hay(-1));
-    };
+    // Se ve la cara más cercana al ángulo de la cámara si está a menos de 22,5° (con frente y sin tres cuartos, 29°); si no, el
+    // modelo (de lado, con sus patas que se mueven). La cara de turno se queda 3,5° de más antes de soltarla, para que no titile
+    // en el límite. Desde muy arriba (más de 57°), siempre el modelo.
+    const ojo = new THREE.Vector3(), MEDIO = tarjetas.some((o) => Math.abs(o.codigo) === 45) ? Math.PI / 8 : 0.5, H = 0.06;
+    const dist = (a, b) => { const d = Math.abs(a - b) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
     malla.onBeforeRender = (r, escena, camara) => {
       ojo.setFromMatrixPosition(camara.matrixWorld); malla.worldToLocal(ojo);
       const az = Math.atan2(ojo.x, ojo.z), elev = Math.atan2(ojo.y - 0.5 * alto, Math.hypot(ojo.x, ojo.z));
-      const quiere = elev > 1 ? 0 : sigue(cara, az) ? cara : sector(az);
+      let quiere = 0;
+      if (elev <= 1) {
+        let mejor = Infinity;
+        for (const o of tarjetas) { const d = dist(az, o.az) - (o.codigo === cara ? H : 0); if (d < MEDIO && d < mejor) { mejor = d; quiere = o.codigo; } }
+      }
       if (quiere === cara) return;
       cara = quiere; for (const o of tarjetas) o.t.visible = o.codigo === cara;
       mat.colorWrite = mat.depthWrite = cara === 0;

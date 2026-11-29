@@ -18,6 +18,46 @@ MAXH = 700
 ruta = os.path.join(R, 'src', 'escena3d', 'datos', 'caras-animales.json')
 todo = json.load(open(ruta)) if os.path.exists(ruta) else {}
 args = sys.argv[1:]
+
+
+def guardar(aid, nombre, rgb, m, tapar):
+    # recorte de una vista con transparencia, centrado en sus patas; devuelve {w, h} en píxeles
+    filas = np.nonzero(m.any(axis=1))[0]; y0, y1 = filas[0], filas[-1] + 1; mm = m[y0:y1].copy()
+    hoyos, nh = ndi.label(ndi.binary_fill_holes(mm) & ~mm)
+    if nh: mm = mm | np.isin(hoyos, 1 + np.nonzero(ndi.sum(np.ones_like(mm), hoyos, range(1, nh + 1)) < tapar)[0])
+    cols = np.nonzero(mm.any(axis=0))[0]; xa, xb = cols[0], cols[-1] + 1
+    # que el centro del recorte sea el centro del cuerpo: el ancho se hace simétrico alrededor del centro de las patas
+    bajo = mm[int(0.8 * mm.shape[0]):]; cp = np.nonzero(bajo.any(axis=0))[0]; c = (cp[0] + cp[-1] + 1) / 2 if len(cp) else (xa + xb) / 2
+    mitad = int(np.ceil(max(c - xa, xb - c))); xa2, xb2 = int(round(c - mitad)), int(round(c + mitad))
+    pad_i, pad_d = max(0, -xa2), max(0, xb2 - mm.shape[1])
+    mm = np.pad(mm, ((0, 0), (pad_i, pad_d)))[:, xa2 + pad_i:xb2 + pad_i]
+    pix = np.pad(rgb[y0:y1], ((0, 0), (pad_i, pad_d), (0, 0)))[:, xa2 + pad_i:xb2 + pad_i]
+    h, w = mm.shape; esc = min(1, MAXH / h)
+    # el borde se ensancha con el color de dentro para que al reducir no se cuele el gris del fondo
+    idx = ndi.distance_transform_edt(~mm, return_distances=False, return_indices=True); pix = pix[idx[0], idx[1]]
+    Image.fromarray(np.dstack([pix, (mm * 255).astype(np.uint8)])).resize((round(w * esc), round(h * esc)), Image.LANCZOS).save(f'{R}/public/arte3d/animal-{aid}-{nombre}.webp', quality=88, method=6)
+    return dict(w=int(w), h=int(h))
+
+
+def mascara(rgb, aid):
+    im = rgb.astype(np.float32)
+    borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6].reshape(-1, 3), im[:, -6:].reshape(-1, 3)])
+    dist = np.sqrt(((im - np.median(borde, axis=0)) ** 2).sum(axis=2)); m = dist > 30
+    if aid in VERDE: m |= ((im[..., 1] - (im[..., 0] + im[..., 2]) / 2) < VERDE[aid]) & (dist > 8)
+    m = ndi.binary_opening(m, iterations=1); lab, n = ndi.label(m); tam = ndi.sum(m, lab, range(1, n + 1))
+    return np.isin(lab, 1 + np.nonzero(tam > 400)[0])
+
+
+# Pinturas sueltas, una vista por archivo (Jorge, 29 nov: el caballo «ya está completo», en ilustraciones\nuevas\transportes\caballo\v1):
+#   --sueltas <id> <clave>=<archivo> ...   con clave: frente, atras, tres (tres cuartos por delante, cabeza a la izquierda),
+#   tresDer (tres cuartos por delante, cabeza a la derecha), tresAtras (tres cuartos por detrás, cabeza a la izquierda),
+#   tresAtrasDer (por detrás, cabeza a la derecha). Lo que falte de un lado, animalPintado.js lo pone en espejo del otro.
+if args and args[0] == '--sueltas':
+    aid = args[1]; caras = {}
+    for par in args[2:]:
+        clave, ruta_ = par.split('=', 1); rgb = np.asarray(Image.open(ruta_).convert('RGB'))
+        caras[clave] = guardar(aid, clave, rgb, mascara(rgb, aid), TAPAR.get(aid, 150)); print(aid, clave, caras[clave])
+    todo[aid] = caras; json.dump(todo, open(ruta, 'w'), indent=1); sys.exit()
 for hoja, aid in zip(args[::2], args[1::2]):
     rgb = np.asarray(Image.open(hoja).convert('RGB')); im = rgb.astype(np.float32); H, W, _ = im.shape
     borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6].reshape(-1, 3), im[:, -6:].reshape(-1, 3)])
