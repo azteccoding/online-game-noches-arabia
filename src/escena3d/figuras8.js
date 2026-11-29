@@ -164,7 +164,7 @@ export function crearFiguraVistas(datos, textura, { alto }) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVer;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.a *= uVer;');
     };
     mat.customProgramCacheKey = () => 'figura-cenital-2';
-    const malla = new THREE.Mesh(geo, mat); malla.position.y = alto * (datos.cenital.y0 ?? 0.97); malla.visible = false; malla.castShadow = false; malla.renderOrder = 2; grupo.add(malla);
+    const malla = new THREE.Mesh(geo, mat); malla.position.y = alto * (datos.cenital.y0 ?? 0.8);      // 0.97 hasta el 29 nov (Jorge: «se ven como si flotaran, bájalos un poquito») malla.visible = false; malla.castShadow = false; malla.renderOrder = 2; grupo.add(malla);
     cenital = { malla, geo, mat, uVer };
   }
   // Ángulo de la cámara sobre el horizonte, visto desde la figura: al pasar de 66° entra la vista cenital y al bajar de 62° sale
