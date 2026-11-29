@@ -39,6 +39,26 @@ def guardar(aid, nombre, rgb, m, tapar):
     return dict(w=int(w), h=int(h))
 
 
+def columnas(m, cuantas):
+    # vistas de una hoja: grupos de columnas con figura; si dos se tocan, se parte la más ancha por la columna con menos figura
+    W = m.shape[1]; col = m.any(axis=0); grupos, x0 = [], None
+    for x in range(W + 1):
+        on = x < W and col[x]
+        if on and x0 is None: x0 = x
+        if not on and x0 is not None: grupos.append([x0, x]); x0 = None
+    g2 = []
+    for g in grupos:
+        if g2 and g[0] - g2[-1][1] < 4: g2[-1][1] = g[1]
+        else: g2.append(g)
+    grupos = [g for g in g2 if g[1] - g[0] > 40]; cuenta = m.sum(axis=0)
+    while 1 <= len(grupos) < cuantas:
+        g = max(grupos, key=lambda g: g[1] - g[0]); a_, b_ = g; L = b_ - a_
+        x = a_ + int(0.3 * L) + int(np.argmin(cuenta[a_ + int(0.3 * L):b_ - int(0.3 * L)]))
+        i = grupos.index(g); grupos[i:i + 1] = [[a_, x], [x + 1, b_]]
+    if len(grupos) != cuantas: raise SystemExit(f'esperaba {cuantas} vistas y encontré {len(grupos)} {grupos}')
+    return grupos
+
+
 def mascara(rgb, aid):
     im = rgb.astype(np.float32)
     borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6].reshape(-1, 3), im[:, -6:].reshape(-1, 3)])
@@ -55,8 +75,12 @@ def mascara(rgb, aid):
 if args and args[0] == '--sueltas':
     aid = args[1]; caras = {}
     for par in args[2:]:
-        clave, ruta_ = par.split('=', 1); rgb = np.asarray(Image.open(ruta_).convert('RGB'))
-        caras[clave] = guardar(aid, clave, rgb, mascara(rgb, aid), TAPAR.get(aid, 150)); print(aid, clave, caras[clave])
+        clave, ruta_ = par.split('=', 1); n_ = None
+        if '#' in ruta_: ruta_, n_ = ruta_.rsplit('#', 1); n_ = int(n_)      # archivo#n: la vista n (desde 1) de una hoja de cuatro en fila (camello, 29 nov)
+        rgb = np.asarray(Image.open(ruta_).convert('RGB')); m_ = mascara(rgb, aid)
+        if n_:
+            a_, b_ = columnas(m_, 4)[n_ - 1]; m2 = np.zeros_like(m_); m2[:, a_:b_] = m_[:, a_:b_]; m_ = m2
+        caras[clave] = guardar(aid, clave, rgb, m_, TAPAR.get(aid, 150)); print(aid, clave, caras[clave])
     todo[aid] = caras; json.dump(todo, open(ruta, 'w'), indent=1); sys.exit()
 for hoja, aid in zip(args[::2], args[1::2]):
     rgb = np.asarray(Image.open(hoja).convert('RGB')); im = rgb.astype(np.float32); H, W, _ = im.shape
