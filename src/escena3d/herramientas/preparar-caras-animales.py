@@ -76,10 +76,14 @@ if args and args[0] == '--sueltas':
     aid = args[1]; caras = {}
     for par in args[2:]:
         clave, ruta_ = par.split('=', 1); n_ = None
-        if '#' in ruta_: ruta_, n_ = ruta_.rsplit('#', 1); n_ = int(n_)      # archivo#n: la vista n (desde 1) de una hoja de cuatro en fila (camello, 29 nov)
+        tot_ = 4
+        if '#' in ruta_:      # archivo#n: la vista n (desde 1) de una hoja de cuatro en fila (camello, 29 nov); archivo#n/3 si la hoja trae tres (burro)
+            ruta_, n_ = ruta_.rsplit('#', 1)
+            if '/' in n_: n_, tot_ = n_.split('/'); tot_ = int(tot_)
+            n_ = int(n_)
         rgb = np.asarray(Image.open(ruta_).convert('RGB')); m_ = mascara(rgb, aid)
         if n_:
-            a_, b_ = columnas(m_, 4)[n_ - 1]; m2 = np.zeros_like(m_); m2[:, a_:b_] = m_[:, a_:b_]; m_ = m2
+            a_, b_ = columnas(m_, tot_)[n_ - 1]; m2 = np.zeros_like(m_); m2[:, a_:b_] = m_[:, a_:b_]; m_ = m2
         caras[clave] = guardar(aid, clave, rgb, m_, TAPAR.get(aid, 150)); print(aid, clave, caras[clave])
     todo[aid] = caras; json.dump(todo, open(ruta, 'w'), indent=1); sys.exit()
 for hoja, aid in zip(args[::2], args[1::2]):
