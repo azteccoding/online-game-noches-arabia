@@ -34,7 +34,9 @@ export function crearPinturaNadir(escena, dir, alCargar) {
     if (k <= 0.001) { malla.visible = false; return; }
     if (k >= 0.5 && oculta !== ficha) { ficha.cuerpo.visible = false; oculta = ficha; }
     if (mat.map !== c.tex) { mat.map = c.tex; mat.needsUpdate = true; }
-    mat.opacity = k; malla.visible = true;
+    // Jorge (29 nov: «¿por qué se ve tan transparente?»): la pintura ya está entera (opaca) cuando la figura 3D se esconde (k = 0.5);
+    // antes llegaba a opaca solo con la cámara hasta el fondo y, a medio acercamiento, se veía el cielo a través de ella.
+    mat.opacity = Math.min(1, 2 * k); malla.visible = true;
     const p = ficha.nodo.position, alto = altoDe(ficha.pid) * (ficha.cuerpo.scale.y || 1) * ESCALA_NADIR, img = c.tex.image;
     malla.position.set(p.x, p.y - 0.02 * alto, p.z);      // los pies se hunden un pelo en la arena: siempre la tocan
     malla.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);      // siempre de cara a la cámara
