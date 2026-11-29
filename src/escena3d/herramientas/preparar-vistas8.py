@@ -56,7 +56,7 @@ FILAS = {'4t': 2}
 PAPEL_DENTRO = {'EP': 0.2}
 # Cenitales pintadas con sombra gris en el suelo: se les quita (la de Yafar no la trae y se queda como está)
 SOMBRA_CENITAL = {'6'}
-# Altura a la que se acuesta la cenital, en fracción del alto de la figura (figuras8.js: 0.8 si no se dice; 0.97 hasta el 29 nov). A media altura
+# Altura a la que se acuesta la cenital, en fracción del alto de la figura (figuras8.js: 0.97 si no se dice). A media altura
 # su centro coincide en pantalla con el de la figura de pie y el cambio no la sube (Zubayda, cenital a plomo del 24 nov)
 Y0_CENITAL = {}      # Zubayda llevó 0.5 hasta el 25 nov; desde entonces se acuesta como la de Yafar (Jorge: «con Yafar quedó tan bien»)
 
