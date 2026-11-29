@@ -9,7 +9,6 @@ import hojaCaballo from './datos/animal-caballo.json';
 import hojaCamello from './datos/animal-camello.json';
 import hojaMongol from './datos/animal-caballoMongol.json';
 import hojaBurro from './datos/animal-burro.json';
-import hojaSilla from './datos/animal-silla.json';
 import hojaAlforjas from './datos/animal-alforjas.json';
 import CARAS from './datos/caras-animales.json';
 
@@ -26,10 +25,11 @@ if (typeof document !== 'undefined') for (const t in PINTADO) { texturaPintada(t
 //   escala: píxeles del animal por píxel del arreo · cuelga: true = cada lado sale desde el costado del animal y abulta su propio
 //   grosor (las cestas); false = el relieve del arreo, pero nunca dentro del animal (la silla abraza el lomo)
 const ARREO = {
-  silla: { en: 'caballo', hoja: hojaSilla, punto: [338, 198], apoyo: hojaSilla.asiento, escala: 0.6, cuelga: false },
+  // la silla ya no se pone encima (Jorge, 29 nov: «ya no le pongas la silla encima, dejalo como está tengas el objeto o no»): las
+  // pinturas del caballo ya la traen, con o sin el objeto
   alforja: { en: 'camello', hoja: hojaAlforjas, punto: [430, 72], apoyo: [152, 0], escala: 0.5, cuelga: true },
 };
-if (typeof document !== 'undefined') { texturaPintada('silla'); texturaPintada('alforjas'); }
+if (typeof document !== 'undefined') texturaPintada('alforjas');
 
 export const TRANSPORTES = ['burro', 'caballo', 'camello', 'caballoMongol', 'alfombra'];
 export const NOMBRE_TRANSPORTE = { '': 'A pie', burro: 'Burro', caballo: 'Caballo', camello: 'Camello', caballoMongol: 'Caballo mongol', alfombra: 'Alfombra mágica' };
