@@ -14,6 +14,8 @@ from scipy import ndimage as ndi
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 VERDE = {'burro': 14}      # como en preparar-animales.py: el fondo verde grisáceo del burro se parece a su pelo gris
 TAPAR = {'burro': 30}
+# sombra pintada bajo los cascos (caballo mongol, 29 nov): en esa franja de abajo de la figura, lo gris (poca saturación) no es animal
+SOMBRA = {'caballoMongol': 0.12}
 MAXH = 700
 ruta = os.path.join(R, 'src', 'escena3d', 'datos', 'caras-animales.json')
 todo = json.load(open(ruta)) if os.path.exists(ruta) else {}
@@ -62,10 +64,18 @@ def columnas(m, cuantas):
 def mascara(rgb, aid):
     im = rgb.astype(np.float32)
     borde = np.concatenate([im[:6].reshape(-1, 3), im[-6:].reshape(-1, 3), im[:, :6].reshape(-1, 3), im[:, -6:].reshape(-1, 3)])
-    dist = np.sqrt(((im - np.median(borde, axis=0)) ** 2).sum(axis=2)); m = dist > 30
+    fondo_ = np.median(borde, axis=0); dist = np.sqrt(((im - fondo_) ** 2).sum(axis=2)); m = dist > 30
     if aid in VERDE: m |= ((im[..., 1] - (im[..., 0] + im[..., 2]) / 2) < VERDE[aid]) & (dist > 8)
     m = ndi.binary_opening(m, iterations=1); lab, n = ndi.label(m); tam = ndi.sum(m, lab, range(1, n + 1))
-    return np.isin(lab, 1 + np.nonzero(tam > 400)[0])
+    m = np.isin(lab, 1 + np.nonzero(tam > 400)[0])
+    if aid in SOMBRA:
+        filas = np.nonzero(m.any(axis=1))[0]; y0 = int(filas[-1] - SOMBRA[aid] * (filas[-1] - filas[0]))
+        # la sombra es el fondo oscurecido: cada canal entre el del fondo baja en la misma proporción (el pelo café no)
+        q = rgb.astype(np.float32) / np.maximum(1, fondo_[None, None, :]); dq = q.max(axis=2) - q.min(axis=2)
+        gris = np.zeros_like(m); gris[y0:] = (dq[y0:] < 0.07) & (q[y0:].mean(axis=2) < 0.98)
+        m = ndi.binary_opening(m & ~gris, iterations=1)
+        lab, n = ndi.label(m); tam = ndi.sum(m, lab, range(1, n + 1)); m = np.isin(lab, 1 + np.nonzero(tam > 400)[0])
+    return m
 
 
 # Pinturas sueltas, una vista por archivo (Jorge, 29 nov: el caballo «ya está completo», en ilustraciones\nuevas\transportes\caballo\v1):
