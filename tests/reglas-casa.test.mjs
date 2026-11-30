@@ -6204,6 +6204,13 @@ console.log('Sherezada: los dados antes que la muerte OK');
     assert.ok(ds.indexOf(aviso) < ds.findIndex((d) => d.peleaNPC), 'el aviso sale antes de los dados de la pelea');
     const P = vista3d(data, e).pelea;
     assert.equal(P.figura, ZANJ_FUGITIVO[tipo].figura); assert.equal(P.def, b, 'el jugador es el defensor');
+    // Jorge (30 nov): el monito del esclavo no sale hasta tirar y cerrar el dado que dice cuál te tocó
+    if (e.dados === aviso) {
+      assert.ok(!P.activa, 'con el dado de «¿quién te ataca?» en la mesa, el esclavo todavía no está en el tablero');
+      const resto = e.colaDados.slice(), i = resto.findIndex((d) => d.peleaNPC === P.n);
+      const e2 = { ...e, dados: resto[i], colaDados: resto.slice(i + 1) };
+      assert.ok(vista3d(data, e2).pelea.activa, 'al cerrarlo llegan los dados de la pelea y sale el esclavo');
+    }
     const peleaD = ds.filter((d) => d.peleaNPC);
     if (tipo === 'pelea') assert.ok(peleaD.some((d) => /alfanje \+2/.test(d.grupos[0].etq)), 'el de pelea lleva alfanje +2 con destreza');
     else assert.ok(!peleaD.some((d) => /alfanje/.test(d.grupos[0].etq)), 'el de carga, sin armas ni destreza');

@@ -69,6 +69,8 @@ export function vista3d(data, e) {
   // viva: la pelea sigue abierta (falta que el retado decida, o faltan dados). La animación empieza con los primeros dados de la pelea.
   if (pelea) pelea.viva = !!e.pelea && e.pelea.atk === pelea.atk && e.pelea.def === pelea.def;
   // Pelea contra un NPC con monito (el esposo de Zein): activa mientras queden sus dados en la mesa; mientras tanto su monito está en el tablero.
-  if (pelea?.figura) pelea.activa = [e.dados, ...(e.colaDados || [])].some((d) => d && d.peleaNPC === pelea.n);
+  // Jorge (30 nov, Rebelión de los Zanj): el monito sale cuando llegan a la mesa los dados de SU pelea, no antes. Si antes va otro
+  // dado (el que dice qué esclavo fugitivo te tocó), primero se tira y se cierra ése, y solo entonces aparece el esclavo.
+  if (pelea?.figura) pelea.activa = e.dados ? e.dados.peleaNPC === pelea.n : (e.colaDados || []).some((d) => d && d.peleaNPC === pelea.n);
   return { jugadores, pelea, asesinados };
 }
