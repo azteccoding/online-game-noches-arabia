@@ -26,7 +26,7 @@ export function armarReaccion(e, pid, id, ahora, ultima = 0) {
   if (!j || !j.pj || j.npc || (e.fase !== 'juego' && e.fase !== 'fin')) return { error: 'Las reacciones son para quien juega la partida.' };   // también eliminados y al final
   const falta = ESPERA_REACCION_MS - (ahora - ultima);
   if (falta > 0) return { error: `Espera ${Math.ceil(falta / 1000)} s para mandar otra reacción.` };
-  const turno = e.turno?.pid && e.jugadores[e.turno.pid];
+  const turno = turnoEnMesa(e) && e.jugadores[turnoEnMesa(e)];
   if (def.para === 'turno') {
     if (!turno) return { error: 'Ahora no está jugando nadie.' };
     if (turno.id === pid) return { error: 'Es tu turno: esa reacción es para los demás.' };
@@ -53,9 +53,16 @@ export const RESPUESTAS_YAFAR = {
 export const ESPERA_YAFAR_MS = 1200;   // lo que tarda en contestar
 // De quién es el turno que se ve en la mesa: si el siguiente apenas empieza (ingreso) y los dados abiertos son del anterior, sigue
 // siendo del anterior (lo mismo que turnoVisible en src/game/escena3d.js).
+// Jorge (30 de noviembre: «es el turno de Yafar pero sale como si no fuera de nadie»): entre una ronda y otra (e.turno vacío mientras
+// salen los eventos de la ronda nueva) la mesa sigue siendo de quien jugó al último (e.turnoPrevio), o de quien tiene sus dados
+// abiertos, hasta que empiece el turno siguiente. Así se ve «Turno de Yafar», se le pueden mandar reacciones y contesta.
 export function turnoEnMesa(e) {
   const t = e?.turno, d = e?.dados;
   if (t && d && t.fase === 'ingreso' && d.por !== t.pid && e.jugadores?.[d.por]) return d.por;
+  if (!t && e?.fase === 'juego') {
+    if (d && e.jugadores?.[d.por]) return d.por;
+    if (e.turnoPrevio && e.jugadores?.[e.turnoPrevio] && !e.jugadores[e.turnoPrevio].eliminado) return e.turnoPrevio;
+  }
   return t?.pid ?? null;
 }
 // r: la reacción recién mandada (la que devuelve armarReaccion). Devuelve la burbuja de Yafar NPC, o null si no contesta.

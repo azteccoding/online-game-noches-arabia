@@ -28,6 +28,7 @@ export function viajeDe(id, fn) {
 export function turnoVisible(s) {
   const t = s?.turno, d = s?.dados;
   if (t && d && t.fase === 'ingreso' && d.por !== t.pid && s.jugadores?.[d.por]) return d.por;
+  if (!t) return s?.turnoMesa ?? null;      // entre rondas: quien jugó al último (o tiene sus dados abiertos), igual que en el servidor
   return t?.pid ?? null;
 }
 // Los dados son de esta pelea (Jorge, 28 de noviembre, BUG5: con la Ira del cornudo se animaba la pelea anterior, con Yafar).

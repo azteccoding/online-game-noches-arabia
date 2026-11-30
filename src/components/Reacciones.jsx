@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { REACCIONES, ESPERA_REACCION_MS } from '../../shared/reacciones.js';
 import { reaccionar, useJuego } from '../game/store.js';
+import { turnoVisible } from '../game/escena3d.js';
 
 // Botón 💬 flotante, siempre visible (también sobre dados, cartas, tratos y peleas): abre las reacciones rápidas. Las de «turno» van a quien está jugando; no se las manda uno mismo.
 export function BotonReacciones({ s }) {
@@ -17,7 +18,7 @@ export function BotonReacciones({ s }) {
   useEffect(() => { if (Date.now() >= hasta) return; const t = setInterval(() => refrescar((n) => n + 1), 1000); return () => clearInterval(t); }, [hasta]);
   const yo = s.jugadores[s.yo];
   if ((s.fase !== 'juego' && s.fase !== 'fin') || !yo?.pj) return null;   // cualquier jugador, en cualquier momento de la partida
-  const turno = s.turno?.pid && s.jugadores[s.turno.pid];
+  const quien = turnoVisible(s), turno = quien && s.jugadores[quien];
   const puedeTurno = turno && turno.id !== s.yo && !turno.npc;
   const falta = Math.max(0, Math.ceil((hasta - Date.now()) / 1000));
   const mandar = (id) => { reaccionar(id); setHasta(Date.now() + ESPERA_REACCION_MS); setAbierto(false); };

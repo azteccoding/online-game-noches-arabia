@@ -21,6 +21,7 @@ import * as PJ from './personajes.js';
 import * as EJ from './eventosJugador.js';
 import * as ESC from './esclavos.js';
 import { vista3d } from './vista3d.js';
+import * as REA from './reacciones.js';
 
 export { VERSION_ESTADO, MIN_LECTURA_MS, MIN_DADOS_MS, cartaDatos, clone };
 
@@ -410,7 +411,7 @@ function siguienteTurno(data, e, desde) {
   let idx = desde;
   for (;;) {
     idx++;
-    if (idx >= e.orden.length) { e.turno = null; return cierreRonda(data, e); }
+    if (idx >= e.orden.length) { e.turnoPrevio = e.turno?.pid ?? null; e.turno = null; return cierreRonda(data, e); }   // turnoPrevio: la mesa sigue siendo suya mientras se ve lo último que hizo
     const id = e.orden[idx];
     if (!e.jugadores[id].eliminado && !pierdeSuTurno(e, id)) { iniciarTurno(data, e, id, idx); return ok(); }
   }
@@ -448,6 +449,7 @@ function cierreRonda(data, e) {
 }
 
 function iniciarTurno(data, e, id, idx) {
+  e.turnoPrevio = null;
   const j = e.jugadores[id], p = pjDe(data, j.pj);
   j.extra.descuentos = null;                                                // los descuentos de entrenar duran hasta tu siguiente turno
   PJ.asegurarLaud(e);                                                       // el laúd de Jamil, en partidas empezadas antes de que fuera una carta
@@ -1670,7 +1672,7 @@ export function vista(data, e, pid) {
     v: e.v, codigo: e.codigo, yo: pid, fase: e.fase, ronda: e.ronda, ahora: e.ahora, host: e.host, soyHost: esAnf, hostConectado: e.jugadores[e.host]?.conectado ?? false,
     armasCiudades: e.fase === 'juego' ? Object.fromEntries(data.ciudades.ciudades.map((c) => [c.id, OBJ.armasEnCiudad(data, e, c.id)])) : null, armasBagdad: !!e.mods?.armasBagdad,   // ficha de ciudad (Jorge, 12 de noviembre)
     quedanCiudades: e.fase === 'juego' ? Object.fromEntries(data.ciudades.ciudades.map((c) => [c.id, OBJ.quedanEnCiudad(data, e, c.id)])) : null,   // lo que se quedó en cada ciudad: animales, esclavos y esclavas (Jorge, 28 de noviembre)
-    orden: e.orden, mult: e.ronda ? multiplicadorRonda(data, e.ronda, e.orden.length) : 1, jugadores, turno: t, dados: e.dados, enCola: (e.colaDados || []).length, anuncios: (e.anuncios || []).filter((x) => x.para.includes(pid)).map(({ id, t, texto, tono, propio }) => ({ id, t, texto, tono, ...(propio ? { propio: true } : {}) })), ultimaCarta: e.ultimaCarta, historial, log: e.log.slice(-80).map(({ t: tt, texto, pid: p2, n, saldo }) => ({ t: tt, texto, pid: p2, n, saldo: saldo ? 1 : undefined })),
+    orden: e.orden, mult: e.ronda ? multiplicadorRonda(data, e.ronda, e.orden.length) : 1, jugadores, turno: t, turnoMesa: REA.turnoEnMesa(e), dados: e.dados, enCola: (e.colaDados || []).length, anuncios: (e.anuncios || []).filter((x) => x.para.includes(pid)).map(({ id, t, texto, tono, propio }) => ({ id, t, texto, tono, ...(propio ? { propio: true } : {}) })), ultimaCarta: e.ultimaCarta, historial, log: e.log.slice(-80).map(({ t: tt, texto, pid: p2, n, saldo }) => ({ t: tt, texto, pid: p2, n, saldo: saldo ? 1 : undefined })),
     votoReinicio: vistaVoto(e, pid), votoLaud: PJ.vistaVotoLaud(e, pid), partidaN: e.partidaN || 1, puedeUnirse: puedeUnirse(e), cuenta: e.cuentaInicio ? Math.max(0, Math.ceil((e.cuentaInicio - e.ahora) / 1000)) : null, faltaInicio: e.fase === 'lobby' ? faltaParaIniciar(e) : [], esperarMas: !!e.esperarMas,
     mansaGenerosa: mansaGenerosaActiva(e) ? { quedan: e.mansaGenerosa.hasta - e.ronda + 1, carta: cartaEspecial(data, 'S2') } : null,
     sabiduria: e.sabiduria && e.ronda <= e.sabiduria.hasta ? { quedan: e.sabiduria.hasta - e.ronda + 1, carta: cartaDatos(data, 'historico', 'H8') } : null,
@@ -1687,7 +1689,7 @@ export function vista(data, e, pid) {
     pend, acciones: acciones(data, e, pid),
     mano: yo ? yo.mano.map((c) => ({ ...c, oculta: jambiyaEscondida(yo, c) || undefined, paraEsclavo: (c.tipo === 'item' && c.ref === 'alfanje' && esclavosDePelea(yo).some((x) => !x.extra?.alfanje)) || undefined, conAlfanje: (c.ref === 'esclavoPelea' && !!c.extra?.alfanje) || undefined, datos: datosMano(data, e, c), venta: OBJ.estimarVenta(data, e, pid, c), donde: [yo.perdido && c.tipo !== 'especial' ? OBJ.MSJ_PERDIDO_VENDER : OBJ.dondeVender(data, e, pid, c), RET.sirvePara(data, c)].filter(Boolean).join(' ') })) : [],
     tienda: OBJ.tienda(data, e, pid),
-    misiones: yo ? RET.misionesVista(data, e, pid) : [], retosHechos: yo ? yo.retosHechos : [], encargo: yo?.extra?.encargoAsesinos ? { tipo: yo.extra.encargoAsesinos.tipo, ciudad: yo.extra.encargoAsesinos.ciudad, hasta: yo.extra.encargoAsesinos.hasta } : null,
+    misiones: yo ? RET.misionesVista(data, e, pid) : [], entrenando: yo ? RET.entrenamientosVista(e, pid) : [], retosHechos: yo ? yo.retosHechos : [], encargo: yo?.extra?.encargoAsesinos ? { tipo: yo.extra.encargoAsesinos.tipo, ciudad: yo.extra.encargoAsesinos.ciudad, hasta: yo.extra.encargoAsesinos.hasta } : null,
     mensajes: yo ? yo.mensajes.map((m) => ({ ...m, carta: cartaDatos(data, 'mensaje', m.id) })) : [],
     tratos: Object.values(e.tratos).filter((x) => x.de === pid || x.con === pid).map((x) => ({ ...x, ofrece: ladoVisto(e, pid, x.de, x.ofrece), pide: ladoVisto(e, pid, x.con, x.pide) })),
     comerciables: yo ? comerciables(data, e, pid) : {},

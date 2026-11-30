@@ -25,8 +25,10 @@ function dadosTexto(s, enPantalla) {
 export default function PanelAcciones({ s, abrir, panel }) {
   const t = s.turno, yo = s.jugadores[s.yo];
   const memSaldo = useRef({});
-  const saldo = saldoVisible(memSaldo.current, yo, !!cartaSinCerrar(s));   // consecuencias de una carta: al cerrarla
-  const quien = turnoVisible(s), acaba = !!t && quien !== t.pid;   // el anterior aún no cierra sus dados: la mesa sigue siendo suya
+  const hayCola = useJuego((x) => x.cartaPorLeer != null || x.cartaEnPantalla != null);
+  // consecuencias de una carta: al cerrarla; y si hay varias en fila, hasta cerrar la última (Jorge, 30 nov)
+  const saldo = saldoVisible(memSaldo.current, yo, !!cartaSinCerrar(s) || hayCola);
+  const quien = turnoVisible(s), acaba = !!quien && quien !== t?.pid;   // el anterior aún no cierra sus dados: la mesa sigue siendo suya
   const miTurno = t?.pid === s.yo && s.fase === 'juego' && !acaba;
   const enTurno = t && s.jugadores[quien];
   const ocupado = !!s.dados || !!s.pend;
@@ -53,7 +55,7 @@ export default function PanelAcciones({ s, abrir, panel }) {
         {enTurno && <Sprite pj={enTurno.pj} alto={40} />}
         <div className="acc-txt">
           <b>{miTurno ? 'Es tu turno' : `Turno de ${enTurno?.nombre || '—'}`}</b>
-          <small>{miTurno ? FASE[t.fase] : `${nombreCorto(enTurno?.pj) || ''} · ${acaba ? (t.pid === s.yo ? 'termina su jugada; sigues tú' : 'termina su jugada') : t ? FASE[t.fase] : ''}`} · ronda {s.ronda}</small>
+          <small>{miTurno ? FASE[t.fase] : `${nombreCorto(enTurno?.pj) || ''} · ${acaba ? (t?.pid === s.yo ? 'termina su jugada; sigues tú' : 'termina su jugada') : t ? FASE[t.fase] : ''}`} · ronda {s.ronda}</small>
         </div>
         <div className="acc-yo">
           <Dinares valor={saldo.dinares} /><span className="chip" title="Noches">{saldo.noches} noches</span>
