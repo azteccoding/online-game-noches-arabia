@@ -10,6 +10,9 @@ import { ANCHO, ALTO } from './medidas.js';
 const ESCALA = 0.85;        // tamaño del recinto (y de los dados) sobre el mapa, respecto a la bandeja
 const HUNDE = 0.1;          // cuánto queda hundido cada dado al asentarse (en unidades de la bandeja)
 const MAX_HOYOS = 36, MAX_PARTICULAS = 520;
+const MONTE_SUBE = 0.32;   // una ladera estorba a los dados si sube más que esto sobre el suelo típico del claro (unidades del recinto; el dado mide 0.66)
+const CALLE_POL = 0.95;      // con la cámara más tendida que esto (radianes desde la vertical) se está a pie de calle
+const FONDO = [4, 11], FONDO_IDEAL = 7;      // a pie de calle, cuán al fondo (por delante de lo que mira la cámara) caen los dados
 const al = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -46,6 +49,17 @@ export function crearDadosMapa({ escena, tablero, camara, fichas, sonido, menosM
     const c = Math.cos(giro), s = Math.sin(giro), ex = Math.abs(c) * w / 2 + Math.abs(s) * h / 2 + 0.35, ez = Math.abs(s) * w / 2 + Math.abs(c) * h / 2 + 0.35;
     const topeX = ANCHO / 2 - ex, topeZ = ALTO / 2 - ez, radio = clamp(cam.d * 0.55, 5, 12);
     let mejor = null;
+    // A pie de calle (Jorge, 30 nov: «los dados deben caer al fondo del mapa, donde no haya jugadores de preferencia»): el claro
+    // se busca por delante, al fondo de lo que se ve (j negativo es hacia donde mira la cámara), no a los pies de los personajes.
+    if (cam.pol > CALLE_POL) {
+      for (let i = -4; i <= 4; i += 0.5) for (let j = -FONDO[1]; j <= -FONDO[0]; j += 0.5) {
+        const x = clamp(cam.x + i * c + j * s, -topeX, topeX), z = clamp(cam.z - i * s + j * c, -topeZ, topeZ);
+        v2.set(x, tablero.altura(x, z), z); if (!camara().enPantalla(v2, 0.6)) continue;      // que el claro quede a la vista
+        const e = estorbo(x, z, giro, w, h), pena = e.pena + Math.abs(-j - FONDO_IDEAL) * 0.35 + Math.abs(i) * 0.45;
+        if (!mejor || pena < mejor.pena) mejor = { x, z, giro, mar: e.mar, pena, w, h };
+      }
+      if (mejor) return mejor;      // si nada de lo de enfrente queda a la vista, como siempre: el claro más cercano y despejado
+    }
     for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
       const lejos = Math.hypot(i, j); if (lejos > radio) continue;
       const x = clamp(cam.x + i * c + j * s, -topeX, topeX), z = clamp(cam.z - i * s + j * c, -topeZ, topeZ);
@@ -61,6 +75,24 @@ export function crearDadosMapa({ escena, tablero, camara, fichas, sonido, menosM
     raiz.position.set(zona.x, 0.004, zona.z).sub(v1); raiz.updateMatrixWorld(true);      // el suelo del recinto queda a la altura 0 del mapa; el relieve lo pone apoyo()
   }
   const aMundo = (x, y, z, out) => raiz.localToWorld(out.set(x, y, z));
+  // Lo que se cruza en el claro (Jorge, 30 nov: «si chocan contra una montaña o una ciudad deben rebotar en consecuencia
+  // coherente»): las ciudades y las laderas que caen dentro del recinto, en sus unidades, para que la física las tenga. Una ciudad
+  // es un cilindro de su tamaño; una ladera, columnas de la rejilla donde el suelo sube bastante más que en el resto del claro.
+  const inv = new THREE.Matrix4(), vO = new THREE.Vector3();
+  function obstaculos() {
+    const out = []; if (!zona || !raiz) return out;
+    inv.copy(raiz.matrixWorld).invert();
+    const dentro = (q, m) => Math.abs(q.x - R.x) < R.w / 2 + m && Math.abs(q.z - R.z) < R.h / 2 + m;
+    for (const ciudad of tablero.ciudades.values()) {
+      vO.copy(ciudad.pos).applyMatrix4(inv); const r = (0.3 * ciudad.escBase) / ESCALA, h = Math.max(0.6, ciudad.alto / ESCALA);
+      if (dentro(vO, r)) out.push({ tipo: 'ciudad', x: vO.x, z: vO.z, r, h });
+    }
+    const PASO = 0.42, alturas = [];
+    for (let x = R.x - R.w / 2 + PASO / 2; x < R.x + R.w / 2; x += PASO) for (let z = R.z - R.h / 2 + PASO / 2; z < R.z + R.h / 2; z += PASO) alturas.push({ x, z, a: apoyo({ x, z }) });
+    const orden = alturas.map((q) => q.a).sort((p, q) => p - q), base = orden[Math.floor(orden.length / 2)] || 0;      // el suelo típico del claro
+    for (const q of alturas) { const sube = q.a - base; if (sube > MONTE_SUBE) out.push({ tipo: 'monte', x: q.x, z: q.z, lado: PASO / 2, h: sube }); }
+    return out;
+  }
   // Cuánto sube o baja el suelo del mapa bajo un punto del recinto (en unidades del recinto): los dados siguen el relieve y el mar.
   const v3 = new THREE.Vector3();
   const apoyo = (p) => { aMundo(p.x, R.y, p.z, v3); return tablero.altura(v3.x, v3.z) / ESCALA; };
@@ -233,7 +265,7 @@ export function crearDadosMapa({ escena, tablero, camara, fichas, sonido, menosM
   const arena = () => (sonido?.tabla?.['dados-arena'] ? 'dados-arena' : 'dados-golpe');      // sin archivo propio, suena el golpe sordo de siempre
   const enMundo = (p) => { aMundo(p.x, R.y, p.z, v1); v1.y = tablero.altura(v1.x, v1.z); return tablero.relieve.esMar(v1.x, v1.z); };
   return {
-    hunde: HUNDE, apoyo: apoyoDado,
+    hunde: HUNDE, apoyo: apoyoDado, obstaculos,
     // el rótulo de una fila va tendido sobre el mapa: se sube lo justo para que el relieve no lo tape
     apoyoRotulo: (p) => Math.max(apoyo({ x: p.x - 1.1, z: p.z }), apoyo(p), apoyo({ x: p.x + 1.1, z: p.z })) + 0.03,
     // La tirada: en vez de lanzarse de lado a lado, los dados se dejan caer desde arriba con poco empuje, para que rueden y se

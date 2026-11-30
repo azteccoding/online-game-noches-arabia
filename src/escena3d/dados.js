@@ -100,7 +100,7 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
     if (!d) {
       const malla = new THREE.Mesh(geo, []); malla.castShadow = true; malla.receiveShadow = true; raiz.add(malla);
       const cuerpo = new CANNON.Body({ mass: 1, shape: new CANNON.Box(new CANNON.Vec3(LADO / 2, LADO / 2, LADO / 2)), material: mDado, angularDamping: 0.07, linearDamping: 0.02, allowSleep: true, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.3 });
-      cuerpo.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (grabando && v > 0.6) grabando.push({ t: tSim, fuerza: Math.min(1, v / 14), variante: e.body === piso ? 'fieltro' : 'madera', x: cuerpo.position.x, z: cuerpo.position.z }); });
+      cuerpo.addEventListener('collide', (e) => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (grabando && v > 0.6) grabando.push({ t: tSim, fuerza: Math.min(1, v / 14), variante: e.body === piso || e.body.esMonte ? 'fieltro' : 'madera', x: cuerpo.position.x, z: cuerpo.position.z }); });
       d = { malla, cuerpo, fix: new THREE.Quaternion(), de: new THREE.Vector3(), a: new THREE.Vector3(), qDe: new THREE.Quaternion(), qA: new THREE.Quaternion(), qAFix: new THREE.Quaternion(), enMundo: false };
     }
     d.malla.visible = true; d.malla.scale.setScalar(0.001); d.fix.identity(); d.saliendo = 0; d.hoyo = -1; d.hundido = 0;
@@ -231,6 +231,11 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
       d.de.copy(d.a); d.de.x += lado * 1.2; d.de.y += 0.5;
     });
     let rec = null;
+    // sobre el mapa, las ciudades y laderas del claro entran a la física mientras se presimula: los dados rebotan en ellas
+    const estorbos = enMapa?.obstaculos ? enMapa.obstaculos().map((o) => {
+      const b = new CANNON.Body({ type: CANNON.Body.STATIC, material: o.tipo === 'monte' ? mPiso : mPared, shape: o.tipo === 'ciudad' ? new CANNON.Cylinder(o.r, o.r, o.h, 14) : new CANNON.Box(new CANNON.Vec3(o.lado, o.h / 2, o.lado)) });
+      b.position.set(o.x, pisoY + o.h / 2, o.z); b.esMonte = o.tipo === 'monte'; mundo.addBody(b); return b;
+    }) : [];
     // Se presimulan unas cuantas tiradas limpias y se queda la que, por sí sola, dura lo más parecido a lo previsto: así se ve a
     // su ritmo natural (con todo su recorrido, sus tumbos y sus rebotes) y no hace falta acelerarla ni frenarla apenas.
     const [durMin, durMax] = enTanda > 1 ? DUR_RODAR_VARIAS : DUR_RODAR, durMedia = (durMin + durMax) / 2, lejos = (r) => Math.abs(Math.log(r.viva / durMedia));
@@ -241,7 +246,8 @@ export function crearDados(escena, mats, recursos, renderer, sonido, { menosMovi
       if (!rec || lejos(r) < lejos(rec)) { rec = r; giros = lote.map((d) => d.qA.clone()); }
       if ((rec.viva >= durMin && rec.viva <= durMax) || performance.now() - tPre > 70) break;      // sin pasarse de tiempo de cálculo: nada de tirones
     }
-    ultima = { viva: rec?.viva ?? 0, k: 1, intentos, buenas, ms: performance.now() - tPre };
+    for (const b of estorbos) mundo.removeBody(b);
+    ultima = { viva: rec?.viva ?? 0, k: 1, intentos, buenas, ms: performance.now() - tPre, estorbos: estorbos.length };
     if (!rec && enMapa) return puesta();      // ninguna tirada salió limpia (rarísimo): la fila aparece puesta en su carril, sin saltos
     if (rec) lote.forEach((d, i) => d.qA.copy(giros[i]));
     if (!rec) { const f = Float32Array.from(lote.flatMap((d, i) => [B.x + (i - (N - 1) / 2) * 0.95, pisoY + LADO / 2, zMed, 0, 0, 0, 1])); rec = { cuadros: [f, f], golpes: [], dur: 0, viva: 0.3 }; for (const d of lote) d.qA.identity(); }
