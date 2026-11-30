@@ -6530,3 +6530,29 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.deepEqual(RET.entrenamientosVista({ jugadores: { j1: { extra: {} } } }, 'j1'), []);
   console.log('entrenamientos en la ventana de Retos OK');
 }
+
+// Jorge (30 nov): en la pelea A, si la flecha le atina al defensor, solo puede elegir pares (2, 4 o 6); el dado sale del 1 al 6.
+{
+  let vistos = 0;
+  for (let k = 1; k <= 200 && vistos < 3; k++) {
+    const g = partida(['4', '1'], {}, k); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+    for (const j of [A, B]) { j.ciudad = 'Damasco'; j.destreza = false; j.herido = false; j.extra.entrenado = {}; j.mano = j.mano.filter((c) => c.tipo !== 'item' && !(c.tipo === 'objeto' && c.ref === 'OB04')); }
+    darItem(e, A, 'arco'); darItem(e, A, 'flechas'); darItem(e, A, 'flechas'); darItem(e, A, 'alfanje'); A.dinares = 50; B.dinares = 30;
+    e.ronda = 4; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+    if (!g.act(a, { t: 'atacar', tipo: 'robo', objetivo: b }).ok) continue;
+    for (let n = 0; n < 8 && e.pend && e.pend.tipo !== 'numeros'; n++) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: e.pend.tipo === 'defensa' ? 'luchar' : e.pend.porDefecto });
+    if (e.pend?.tipo !== 'numeros' || !e.pelea?.mods?.[b]?.flecha) continue;
+    assert.deepEqual(e.pend.opciones.map((o) => o.id), ['2', '4', '6'], 'con la flecha, solo pares');
+    assert.match(e.pend.texto, /solo puedes elegir números pares/);
+    g.act(b, { t: 'decidir', id: e.pend.id, opcion: ['3'] });
+    assert.equal(e.pend?.tipo, 'numeros', 'un impar no se acepta');
+    assert.ok(g.act(b, { t: 'decidir', id: e.pend.id, opcion: ['6'] }).ok);
+    const dA = [e.dados, ...e.colaDados].filter(Boolean).find((d) => d.grupos?.[0]?.etq?.includes('no tiene armas ni destreza'));
+    assert.ok(dA && /dijo el 6/.test(dA.grupos[0].etq), 'dijo el 6');
+    assert.equal(B.dinares >= 30, dA.valores[0] === 6, 'gana solo si el dado (del 1 al 6) sale 6');
+    vistos++;
+  }
+  assert.ok(vistos >= 1, 'se vio una pelea A con flecha');
+  console.log('flecha en la pelea A: solo pares OK');
+}
