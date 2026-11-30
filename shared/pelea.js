@@ -569,14 +569,12 @@ function pasoCategoria(data, e) {
   P.cat = cat;
   if (cat === 'A') {
     const dos = numerosEscudo(e, P, def);
-    // Jorge (30 nov): «si le atina la flecha solo puede elegir pares, o sea 2, 4 o 6, pero el dado puede salir 1 a 6».
-    const flechado = !!P.mods?.[def]?.flecha, permitidos = flechado ? [2, 4, 6] : [1, 2, 3, 4, 5, 6];
     if (!esNPC(e, def)) {
-      pedir(e, { tipo: 'numeros', para: [def], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `No tienes armas ni destreza: tomas piedras, vidrios y palos del suelo. ${flechado ? 'La flecha te dio: solo puedes elegir números pares (2, 4 o 6); el dado sale del 1 al 6. ' : ''}${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de tus números' : 'tu número'}, ganas la pelea; si no, la gana tu rival. En un ataque a muerte, el golpe de gracia es que el dado caiga a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}.`,
-        modo: 'multi', min: dos, max: dos, opciones: permitidos.map((n) => ({ id: String(n), texto: String(n) })), porDefecto: flechado ? (dos > 1 ? ['2', '4'] : ['4']) : dos > 1 ? ['3', '4'] : ['3'], cont: { fn: 'pelea.numeros', args: {} } });
+      pedir(e, { tipo: 'numeros', para: [def], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `No tienes armas ni destreza: tomas piedras, vidrios y palos del suelo. ${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de tus números' : 'tu número'}, ganas la pelea; si no, la gana tu rival. En un ataque a muerte, el golpe de gracia es que el dado caiga a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}.`,
+        modo: 'multi', min: dos, max: dos, opciones: [1, 2, 3, 4, 5, 6].map((n) => ({ id: String(n), texto: String(n) })), porDefecto: dos > 1 ? ['3', '4'] : ['3'], cont: { fn: 'pelea.numeros', args: {} } });
       return ok();
     }
-    return resolverA(data, e, flechado ? (dos > 1 ? [2, 4] : [4]) : dos > 1 ? [3, 4] : [3]);   // Yafar NPC dice siempre el 3 (y el 4 con escudo); con flecha, el 4 (y el 2)
+    return resolverA(data, e, dos > 1 ? [3, 4] : [3]);   // Yafar NPC dice siempre el 3 (y el 4 con escudo)
   }
   return cat === 'B' ? resolverB(data, e) : resolverD(data, e);
 }
@@ -606,15 +604,11 @@ function textoGana(e, P, r, tA, tB) {
 function resolverA(data, e, numeros) {
   const P = e.pelea; if (!P) return ok();
   const atk = P.atk, def = P.def, nA = nPel(e, P, atk), nD = nPel(e, P, def);
-  const flechado = !!P.mods?.[def]?.flecha;
-  let ns = Array.isArray(numeros) ? numeros : [Number(numeros) || 3];
-  if (flechado) { ns = ns.filter((n) => n % 2 === 0); if (!ns.length) ns = [4]; }   // con la flecha, solo pares (Jorge, 30 nov)
-  const numero = listaNum(ns);
+  const ns = Array.isArray(numeros) ? numeros : [Number(numeros) || 3], numero = listaNum(ns);
   // Golpe de gracia en A (Jorge, 09:20: «sí aplica también a esas víctimas»): la diferencia entre el dado y el número dicho (el más cercano); si cae, 0.
   const x = dado(e), ganaDef = ns.includes(x), r = { ganaAtk: !ganaDef, empate: false, margen: Math.min(...ns.map((n) => Math.abs(x - n))) };
   const pre = [...(P.inicio || [])];
-  if (flechado) pre.push(`La flecha le dio a ${nD}: solo pudo elegir números pares.`);
-  if (P.mods?.[atk]?.flecha) pre.push(`En una pelea sin armas ni destreza (A) solo tira ${nD}: la flecha que le dio a ${nA} no cambia nada.`);
+  if (P.mods?.[atk]?.flecha || P.mods?.[def]?.flecha) pre.push('En una pelea sin armas ni destreza (A) la flecha ya no cambia nada: solo cuenta el número.');
   mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo: P.titulo, grupos: [{ etq: `${nD} no tiene armas ni destreza: toma piedras y palos, dijo ${numero}${ns.length > 1 ? ' (con su escudo de cuero)' : ''} y tira un dado. Si sale ${numero}, gana la pelea; si no, gana ${nA}`, valores: [x] }],
     resumen: [...pre, `${nD} dijo ${numero} y sale ${x}: ${ganaDef ? `¡cae su número! Gana ${nD}.` : `no cae su número. Gana ${nA}.`}`, textoConsecuencia(e, P, r)] });
   return aplicar(data, e, r);
