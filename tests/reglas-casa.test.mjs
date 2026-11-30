@@ -1502,9 +1502,15 @@ for (let k = 0; k < 6; k++) {
   turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';   // el bazar vende fuera de tu turno: compra B
   Bj.dinares = 100; Y.dinares = 100;
   void y; void Y;
-  assert.equal(e.establo.find((x) => x.carta.uid === cab.uid).precio, 45, 'el bazar revende el caballo a 45');
-  assert.ok(g.act(b, { t: 'comprar', ref: 'establo:' + cab.uid }).ok, 'compra el caballo de segunda mano'); assert.equal(Bj.dinares, 55, 'a 45');
-  const c = Bj.mano.find((q) => q.ref === 'caballo'); assert.equal(c.extra.usados, 0, 'con todos sus turnos de vida');
+  // Jorge (30 nov): guarda los turnos de vida que le quedan y baja 7 dinares por cada turno vivido: 45 − 7 × 4 = 17
+  assert.equal(e.establo.find((x) => x.carta.uid === cab.uid).precio, 17, 'el bazar revende el caballo a 45 − 7 × 4 = 17');
+  assert.ok(g.act(b, { t: 'comprar', ref: 'establo:' + cab.uid }).ok, 'compra el caballo de segunda mano'); assert.equal(Bj.dinares, 83, 'a 17');
+  const c = Bj.mano.find((q) => q.ref === 'caballo'); assert.equal(c.extra.usados, 4, 'con la vida que le quedaba (1 turno)');
+  { const { precioReventaAnimal } = await import('../shared/objetos.js');
+    assert.equal(precioReventaAnimal({ ref: 'camello', extra: { usados: 0 } }), 45, 'camello con toda su vida: 45');
+    assert.equal(precioReventaAnimal({ ref: 'camello', extra: { usados: 2 } }), 31, 'camello con 2 turnos vividos: 31');
+    assert.equal(precioReventaAnimal({ ref: 'caballo', extra: { usados: 5 } }), 10, 'caballo sin vida: 10');
+    assert.equal(precioReventaAnimal({ ref: 'burro', extra: { usados: 1 } }), 25, 'el burro no cambia'); }
   assert.ok(tienda(data, e, b).find((x) => x.ref === 'establo:' + bur.uid).puede, 'con caballo también puede comprar el burro');
   Bj.ciudad = 'Aleppo'; Bj.mano = Bj.mano.filter((q) => q.ref !== 'caballo');
   assert.ok(!g.act(b, { t: 'comprar', ref: 'establo:' + bur.uid }).ok, 'solo en la ciudad donde se vendió');
@@ -3346,7 +3352,8 @@ console.log('reglas de la casa OK');
   const { textoEquipo } = await import('../src/game/equipo.js');
   assert.equal(textoEquipo({ mano: [] }), '', 'si no traes nada, no sale');
   const mano = ['cimitarra', 'arco', 'flechas', 'flechas', 'caballo', 'caballoMongol', 'caballoMongol', 'dadosCairo'].map((ref, i) => ({ uid: 'u' + i, tipo: 'item', ref }));
-  assert.equal(textoEquipo({ mano }), 'Cimitarra · Arco (2 flechas) · 🐎 Caballo · 🐴 Caballo mongol (2) · Dados del Cairo');
+  assert.equal(textoEquipo({ mano }), 'Cimitarra · Arco (2 flechas) · 🐎 Caballo · 2 x 🐴 Caballo mongol · Dados del Cairo');
+  assert.equal(textoEquipo({ mano: [{ uid: 'a1', tipo: 'item', ref: 'arco' }, { uid: 'a2', tipo: 'item', ref: 'arco' }, { uid: 'f1', tipo: 'item', ref: 'flechas' }] }), '2 x Arco (1 flecha)', 'Jorge, 30 nov: cuántos arcos adelante, flechas entre paréntesis');
   assert.equal(textoEquipo({ mano: [{ uid: 'x', tipo: 'item', ref: 'camello', datos: { vida: 3 } }] }), '🐪 Camello: 3 turnos', 'con la vida del animal');
   assert.equal(textoEquipo({ mano: [{ uid: 'y', tipo: 'item', ref: 'caballoMongol', datos: { vida: 2 } }, { uid: 'z', tipo: 'item', ref: 'alfombra' }] }), '🐴 Caballo mongol: 2 turnos · 🪄 Alfombra mágica');
 }
@@ -3724,7 +3731,8 @@ console.log('reglas de la casa OK');
   assert.ok(g2.act(p2, { t: 'reto', id: 'R11' }).ok); assert.equal(J.ciudad, 'Basra'); assert.ok(J.herido, 'el barco de regreso a Basra da escorbuto');
 }
 
-// Jorge (19 de noviembre): caballo y camello se venden al bazar por 10 y el bazar los revende SIEMPRE a 45.
+// Jorge (19 de noviembre): caballo y camello se venden al bazar por 10 y el bazar los revende a 45; desde el 30 nov, 45 menos 7 por
+// cada turno que ya vivió (aquí 3: 24), con la vida que le quedaba.
 {
   for (const ref of ['caballo', 'camello']) {
     const g = partida(['4', '7']); assert.ok(g.iniciar().ok);
@@ -3733,10 +3741,12 @@ console.log('reglas de la casa OK');
     const an = darItem(e, A, ref, { usados: 3 }); A.dinares = 0;
     turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
     assert.ok(g.act(a, { t: 'vender', uid: an.uid }).ok); assert.equal(A.dinares, 10, `${ref}: quien lo vende recibe 10`);
-    assert.equal(e.establo.find((x) => x.carta.uid === an.uid).precio, 45, `${ref}: el bazar lo revende a 45`);
-    const of = tienda(data, e, b).find((x) => x.ref === 'establo:' + an.uid); assert.ok(of && of.precio === 45, `${ref}: el establo lo ofrece a 45`);
-    Bj.dinares = 44; assert.ok(!g.act(b, { t: 'comprar', ref: 'establo:' + an.uid }).ok, `${ref}: con 44 no alcanza`);
-    Bj.dinares = 45; assert.ok(g.act(b, { t: 'comprar', ref: 'establo:' + an.uid }).ok); assert.equal(Bj.dinares, 0);
+    assert.equal(e.establo.find((x) => x.carta.uid === an.uid).precio, 24, `${ref}: el bazar lo revende a 45 − 7 × 3 = 24`);
+    const of = tienda(data, e, b).find((x) => x.ref === 'establo:' + an.uid); assert.ok(of && of.precio === 24, `${ref}: el establo lo ofrece a 24`);
+    assert.match(of.texto, /le quedan 2 turnos de vida/, `${ref}: dice cuánta vida le queda`);
+    Bj.dinares = 23; assert.ok(!g.act(b, { t: 'comprar', ref: 'establo:' + an.uid }).ok, `${ref}: con 23 no alcanza`);
+    Bj.dinares = 24; assert.ok(g.act(b, { t: 'comprar', ref: 'establo:' + an.uid }).ok); assert.equal(Bj.dinares, 0);
+    assert.equal(Bj.mano.find((q) => q.ref === ref).extra.usados, 3, `${ref}: con la vida que le quedaba`);
   }
 }
 
@@ -4052,6 +4062,19 @@ console.log('reglas de la casa OK');
   assert.ok(respuestaYafar(e, tarda, 5, 0.1).emoji && respuestaYafar(e, tarda, 5, 0.9).emoji, 'cada respuesta lleva su emoji');
   assert.ok(respuestaYafar(e, mata, 5), 'a «¡Matemos a Yafar!» contesta también en su turno');
   assert.equal(respuestaYafar(e, armarReaccion(e, 'j1', 'bien', 9e12, 0).r, 5), null, 'a las demás no contesta');
+  // Jorge (30 nov): «es el turno de Yafar pero sale como si no fuera de nadie»: entre rondas (sin turno, con los eventos de la ronda
+  // nueva) la mesa sigue siendo de quien jugó al último; contesta, y la de turno va para él
+  { const { turnoEnMesa } = await import('../shared/reacciones.js');
+    e.turno = null; e.turnoPrevio = 'npc'; assert.equal(turnoEnMesa(e), 'npc', 'entre rondas, la mesa sigue siendo de Yafar');
+    assert.equal(respuestaYafar(e, tarda, 5, 0.1).texto, 'Paciencia, esclavo', 'y contesta');
+    e.turnoPrevio = 'j1'; e.dados = { por: 'npc' }; assert.equal(turnoEnMesa(e), 'npc', 'con sus dados abiertos, de quien tira');
+    delete e.dados; assert.equal(turnoEnMesa(e), 'j1'); e.turno = { pid: 'npc' }; e.turnoPrevio = null; }
+  // en el motor: al cerrar la ronda tras el turno del último, queda anotado y la vista lo manda
+  { const g = partida(['4', '7']); assert.ok(g.iniciar().ok); const f = g.e, ult = f.orden[f.orden.length - 1];
+    f.turno = { pid: ult, idx: f.orden.length - 1, fase: 'acciones', fin: true }; f.dados = null; f.colaDados = []; f.pend = null; f.colaPend = [];
+    const { avanzar } = await import('../shared/engine.js'); avanzar(data, f);
+    if (!f.turno) { assert.equal(f.turnoPrevio, ult); assert.equal(vistaDe(f, f.orden[0]).turnoMesa, f.dados ? f.dados.por : ult, 'la vista dice de quién es la mesa'); }
+    else assert.equal(f.turnoPrevio, null, 'al empezar el turno siguiente se borra'); }
   e.jugadores.npc.npc = false; assert.equal(respuestaYafar(e, mata, 5), null, 'si a Yafar lo juega una persona, no contesta solo');
   e.jugadores.npc.npc = true; e.jugadores.npc.eliminado = true; assert.equal(respuestaYafar(e, tarda, 5), null, 'eliminado, tampoco');
 }
@@ -6492,4 +6515,18 @@ console.log('Sherezada: los dados antes que la muerte OK');
     assert.ok(e.anuncios.some((x) => x.tono === 'ok' && x.para.includes(a) && x.para.includes(b) && /ganan 50 noches cada uno/.test(x.texto)), 'anuncio a los dos');
   }
   console.log('esclavas abisinias OK');
+}
+
+// Jorge (30 nov): la ventana de Retos dice con qué estás entrenando y que la destreza llega al iniciar tu próximo turno (todas las armas).
+{
+  const RET = await import('../shared/retos.js');
+  const e = { jugadores: { j1: { extra: { destrezaPend: [{ t: 'arma', arma: 'cimitarra', de: 'R18', ronda: 3 }, { t: 'arma', arma: 'arco', de: 'R43' }, { t: 'armasR54', armas: ['alfanje', 'jambiya'], de: 'R54' }] }, turnos: 4 } } };
+  const v = RET.entrenamientosVista(e, 'j1');
+  assert.equal(v.length, 3);
+  assert.equal(v[0].titulo, 'Entrenando con la cimitarra');
+  assert.equal(v[0].texto, 'Al iniciar tu próximo turno te darán la destreza con la cimitarra.');
+  assert.equal(v[1].titulo, 'Entrenando con el arco');
+  assert.match(v[2].texto, /el alfanje y la jambiya/);
+  assert.deepEqual(RET.entrenamientosVista({ jugadores: { j1: { extra: {} } } }, 'j1'), []);
+  console.log('entrenamientos en la ventana de Retos OK');
 }

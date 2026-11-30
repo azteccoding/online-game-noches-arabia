@@ -136,7 +136,12 @@ export const precioFirman = (j) => (j.extra.joyaVisir ? 45 : 55);
 // quien lo compra lo recibe con todos sus turnos de vida (como recién comprado).
 // Jorge (10 de noviembre): el burro se vende al mercado por 15 («por desnutrido») y otro lo compra por 35 con su vida completa; (Jorge, 19 de noviembre: ahora 25 y 2 turnos)
 // caballo y camello se venden a 10 y se revenden a 45 (Jorge, 19 de noviembre; no tienen precio de compra: son premios de reto).
-export const VENTA_ANIMAL_BAGDAD = { caballo: 10, burro: 15, camello: 10 }, REVENTA_ANIMAL = { caballo: 45, burro: 25, camello: 45 };   // Jorge (19 de noviembre): el burro se revende a 25 con sus 2 turnos; caballo y camello, a 45
+export const VENTA_ANIMAL_BAGDAD = { caballo: 10, burro: 15, camello: 10 }, REVENTA_ANIMAL = { caballo: 45, burro: 25, camello: 45 };
+// Jorge (30 nov, solo 3D): «cuando vendes un camello o caballo se queda guardado cuántos turnos de vida le quedan; por cada turno menos
+// bájale 7 dinares». El bazar lo revende con la vida que le quedaba (no con toda) y a 45 menos 7 por cada turno que ya vivió: con
+// toda su vida, 45; con 5 turnos gastados, 10. El burro sigue igual (25, con toda su vida).
+export const MENOS_POR_TURNO = 7, CON_VIDA_GUARDADA = ['caballo', 'camello'];
+export const precioReventaAnimal = (c) => (CON_VIDA_GUARDADA.includes(c.ref) ? Math.max(0, REVENTA_ANIMAL[c.ref] - MENOS_POR_TURNO * (c.extra?.usados || 0)) : REVENTA_ANIMAL[c.ref]);   // Jorge (19 de noviembre): el burro se revende a 25 con sus 2 turnos; caballo y camello, a 45
 // Jorge (10 de noviembre): la alfombra mágica solo se vende en Samarcanda o Isfahán (precio por confirmar con Jorge).
 export const ALFOMBRA_VENTA = { ciudades: ['Samarcanda', 'Isfahán'], precio: 20 };   // Jorge (10 de noviembre): 20 dinares y se deshace (nadie la revende)
 // Dados del Cairo y Dados de Persia (Jorge, 8 de noviembre): una sola carta de cada uno; el mercado de la ciudad la compra y la
@@ -235,8 +240,10 @@ export function comprar(data, e, pid, a) {
     if (x.carta.ref === 'burro' && yafarSinBurro(e, j)) return err('Yafar no compra burros: dice que es indigno de su posición.');
     // Jorge (10 de noviembre): se pueden tener varios animales, también del mismo tipo (cada uno con su vida y su costo)
     if (j.dinares < x.precio) return err(`Cuesta ${x.precio} dinares.`);
-    j.dinares -= x.precio; e.establo.splice(k, 1); x.carta.priv = false; x.carta.pub = true; x.carta.extra = { ...(x.carta.extra || {}), usados: 0 }; j.mano.push(x.carta);   // con toda su vida
-    log(e, `${j.nombre} compra un ${ITEMS[x.carta.ref].nombre.toLowerCase()} en el bazar de ${j.ciudad} por ${x.precio} dinares (con todos sus turnos de vida).`, { pid });
+    const guarda = CON_VIDA_GUARDADA.includes(x.carta.ref);   // caballo y camello: con la vida que le quedaba (Jorge, 30 nov); el burro, con toda
+    j.dinares -= x.precio; e.establo.splice(k, 1); x.carta.priv = false; x.carta.pub = true; x.carta.extra = { ...(x.carta.extra || {}), usados: guarda ? (x.carta.extra?.usados || 0) : 0 }; j.mano.push(x.carta);
+    const quedan = turnosAnimal(data, x.carta);
+    log(e, `${j.nombre} compra un ${ITEMS[x.carta.ref].nombre.toLowerCase()} en el bazar de ${j.ciudad} por ${x.precio} dinares (${guarda ? `le quedan ${quedan} turno${quedan === 1 ? '' : 's'} de vida` : 'con todos sus turnos de vida'}).`, { pid });
     return ok();
   }
   if (a.ref === 'caballoMongol') {
@@ -530,7 +537,7 @@ function vender0(data, e, pid, a) {
   }
   if (VENTA_ANIMAL_BAGDAD[c.ref] != null) {
     const v = VENTA_ANIMAL_BAGDAD[c.ref]; quitarCarta(j, c.uid); j.dinares += v;
-    (e.establo ||= []).push({ carta: c, precio: REVENTA_ANIMAL[c.ref], ciudad });
+    (e.establo ||= []).push({ carta: c, precio: precioReventaAnimal(c), ciudad });
     log(e, `${j.nombre} vende su ${ITEMS[c.ref].nombre.toLowerCase()} en el bazar de ${ciudad} por ${v} dinares${c.ref === 'burro' ? ' (por desnutrido)' : ''}.`, { pid }); return ok();
   }
   if (DADOS_VENTA[c.ref]) {
@@ -695,7 +702,7 @@ export function tienda(data, e, pid) {
       puede: !mio && j.dinares >= p, motivo: mio ? 'Es tu camello: recupéralo desde Acciones en tu turno' : j.dinares < p ? 'No te alcanza' : undefined });
   }
   for (const x of (e.establo || []).filter((q) => (q.ciudad || 'Bagdad') === j.ciudad)) {
-    r.push({ ref: 'establo:' + x.carta.uid, nombre: `${ITEMS[x.carta.ref].nombre} (de segunda mano)`, tipo: 'Transporte', texto: `De segunda mano. ${ITEMS[x.carta.ref].texto || ''}`, precio: x.precio, stock: 1, puede: j.dinares >= x.precio && !(x.carta.ref === 'burro' && j.pj === 'B' && j.npc), motivo: j.dinares < x.precio ? 'No te alcanza' : undefined });
+    r.push({ ref: 'establo:' + x.carta.uid, nombre: `${ITEMS[x.carta.ref].nombre} (de segunda mano)`, tipo: 'Transporte', texto: `De segunda mano${CON_VIDA_GUARDADA.includes(x.carta.ref) ? `: le quedan ${turnosAnimal(data, x.carta)} turno${turnosAnimal(data, x.carta) === 1 ? '' : 's'} de vida` : ''}. ${ITEMS[x.carta.ref].texto || ''}`, precio: x.precio, stock: 1, puede: j.dinares >= x.precio && !(x.carta.ref === 'burro' && j.pj === 'B' && j.npc), motivo: j.dinares < x.precio ? 'No te alcanza' : undefined });
   }
   if (j.ciudad === MONGOL.ciudad && e.mongoles?.habilitado) {
     const no = motivoNoMongol(e, j);
@@ -807,7 +814,7 @@ export function dondeVender(data, e, pid, c) {
   if (c.ref === 'tintaPulpo') return `Solo en Andalucía o Samarcanda, por ${TINTA.venta} dinares (ahí se revende en ${TINTA.reventa}). Si te roban, se rompe y destruye tus papeles.`;
   if (c.ref === 'yegua') return 'Solo el bazar de Estambul: 150 dinares por yegua. O a otro jugador en un trato, en cualquier ciudad, al precio que acuerden.';
   if (c.ref === 'caballoMongol') return 'Solo en Estambul, por 2 dinares (ahí vuelve a la venta): en las demás ciudades nadie lo quiere.';
-  if (VENTA_ANIMAL_BAGDAD[c.ref] != null) return `En el bazar de cualquier ciudad: ${VENTA_ANIMAL_BAGDAD[c.ref]} dinares ${c.ref === 'burro' ? ', por desnutrido' : ''} (ahí se revende a ${REVENTA_ANIMAL[c.ref]}, con todos sus turnos de vida).`;
+  if (VENTA_ANIMAL_BAGDAD[c.ref] != null) return `En el bazar de cualquier ciudad: ${VENTA_ANIMAL_BAGDAD[c.ref]} dinares${c.ref === 'burro' ? ', por desnutrido' : ''} (${CON_VIDA_GUARDADA.includes(c.ref) ? `ahí se revende a ${precioReventaAnimal(c)}: ${REVENTA_ANIMAL[c.ref]} menos ${MENOS_POR_TURNO} por cada turno que ya vivió, con los turnos de vida que le queden` : `ahí se revende a ${REVENTA_ANIMAL[c.ref]}, con todos sus turnos de vida`}).`;
   if (DADOS_VENTA[c.ref]) return `Al bazar de cualquier ciudad por ${DADOS_VENTA[c.ref].venta} dinares (ahí se ${DADOS_VENTA[c.ref].uno ? 'revende' : 'revenden'} en ${DADOS_VENTA[c.ref].reventa}), o a otro jugador en un trato al precio que quieran.`;
   if (c.ref === 'mapaJorasan') return `Al bazar de cualquier ciudad por ${Math.floor(MAPA_JORASAN.precio / 2)} dinares (en Bagdad queda a la venta de inmediato; en otra ciudad desaparece y los escribas de Bagdad hacen otro en 2 rondas), o a otro jugador en un trato. Sirve para salir del Jorasán.`;
   if (c.ref === 'pergamino') return 'Solo se cobra en Damasco: 30 dinares.';
