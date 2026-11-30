@@ -711,6 +711,13 @@ function aplazarDestreza(e, pid, q) {
   if (j.npc) return recibirDestreza(null, e, pid);   // Yafar NPC la recibe al momento, para no romper su reglas de dificultad (por confirmar con Jorge)
   if (e.turno?.pid === pid) { e.turno.principal = true; e.turno.fin = true; }
 }
+// Lo que da la destreza en cada arma, según las reglas de pelea del 28 nov (Jorge, 30 nov: «esto está desactualizado, corrígelo»):
+// una sola arma con la que peleas (cimitarra +3, alfanje +2) y la jambiya aparte (+1).
+function efectoDestreza(arma) {
+  if (arma === 'jambiya') return 'Su +1 ahora cuenta siempre, también cuando atacas (sin destreza solo contaba al defenderte o si ganabas el dado de ventaja), y con ella peleas con destreza (D).';
+  const bono = { cimitarra: 3, alfanje: 2 }[arma], el = arma === 'alfanje' ? 'el alfanje' : 'la cimitarra';
+  return bono ? `Cuando pelees con ${el}, su +${bono} cuenta siempre (ya no tiras su dado de destreza) y peleas con destreza (D).` : '';
+}
 export function recibirDestreza(data, e, pid, { inicio = false } = {}) {
   const j = e.jugadores[pid], qs = j?.extra?.destrezaPend;
   if (!qs?.length || j.eliminado) return;
@@ -720,11 +727,11 @@ export function recibirDestreza(data, e, pid, { inicio = false } = {}) {
   for (const q of listas) {
     let texto;
     if (q.t === 'general') { if (q.plena) j.destreza = true; else darDestreza(j); texto = soloJambiya(j) && !q.plena ? 'Terminó tu turno de entrenamiento: ya tienes destreza, solo con la jambiya.' : 'Terminó tu turno de entrenamiento: ya tienes destreza con armas: tus armas siempre cuentan y peleas en D (ya no suma +1).'; }
-    else if (q.t === 'arma') { (j.extra.entrenado ||= {})[q.arma] = true; texto = q.arma === 'arco' ? 'Terminó tu turno de entrenamiento: ya estás entrenado con el arco. Ya tienes destreza en el arco: tu flecha le da con 4, 5 o 6 y el rival pelea con −2.' : `${q.ronda != null ? 'Empieza la ronda y terminó tu entrenamiento' : 'Terminó tu turno de entrenamiento'}: ya tienes destreza con ${q.arma === 'alfanje' ? 'el alfanje' : 'la ' + q.arma}. Cuando pelees con ${q.arma === 'alfanje' ? 'él' : 'ella'}, siempre cuenta y peleas con destreza (D).`; }
+    else if (q.t === 'arma') { (j.extra.entrenado ||= {})[q.arma] = true; texto = q.arma === 'arco' ? 'Terminó tu turno de entrenamiento: ya estás entrenado con el arco. Ya tienes destreza en el arco: tu flecha le da con 4, 5 o 6 y el rival pelea con −2.' : `${q.ronda != null ? 'Empieza la ronda y terminó tu entrenamiento' : 'Terminó tu turno de entrenamiento'}: ya tienes destreza con ${q.arma === 'alfanje' ? 'el alfanje' : 'la ' + q.arma}. ${efectoDestreza(q.arma)}`; }
     else if (q.t === 'armasR54') {
       for (const r of q.armas) (j.extra.entrenado ||= {})[r] = true;
       const l = q.armas.map((r) => (r === 'alfanje' ? 'el alfanje' : 'la ' + r)); const t = l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) : l[0];
-      texto = `Terminó tu turno con el ejército del sultán: ya tienes destreza con ${t}. Cuando pelees con ${q.armas.length > 1 ? 'cada una' : (q.armas[0] === 'alfanje' ? 'él' : 'ella')}, siempre cuenta y peleas con destreza (D).`;
+      texto = `Terminó tu turno con el ejército del sultán: ya tienes destreza con ${t}. ${q.armas.map(efectoDestreza).join(' ')}`;
     }
     else if (q.t === 'arcoMaximo') { j.extra.arcoMaximo = true; texto = 'Terminó tu turno: ya tienes la destreza máxima en arco, tus flechas siempre aciertan.'; }
     if (!texto) continue;
