@@ -38,6 +38,10 @@ export function crearPinturaNadir(escena, dir, alCargar) {
     return { anverso: lado(ficha.pid, 1).estado === 'si', reverso: lado(ficha.pid, -1).estado === 'si' };
   }
   const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);      // apoyada por los pies
+  // Jorge (30 nov: «la vista nadir reverso está algo más oscura»): la pintura siempre mira a la cámara, así que de espaldas su cara
+  // apuntaba al lado contrario que de frente y el sol le llegaba por detrás (a contraluz). El reverso usa la normal volteada: recibe
+  // la luz como el anverso.
+  const geoR = geo.clone(); { const n = geoR.attributes.normal; for (let i = 0; i < n.count; i++) n.setZ(i, -n.getZ(i)); n.needsUpdate = true; }
   // Jorge (30 nov: «se sigue viendo tremendamente brillante y transparente»): el mismo material que las figuras (recibe la luz del sol, de
   // la hora y del cielo); antes era un MeshBasicMaterial, que no se ilumina y salía a todo brillo. Opaca y con el mismo recorte que ellas.
   const mat = new THREE.MeshStandardMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.86, metalness: 0, envMapIntensity: 0.55 });
@@ -55,12 +59,12 @@ export function crearPinturaNadir(escena, dir, alCargar) {
     if (k < 0.5) { malla.visible = false; return; }
     if (oculta !== ficha) { ficha.cuerpo.visible = false; oculta = ficha; }
     if (mat.map !== c.tex) { mat.map = c.tex; mat.needsUpdate = true; }
-    malla.visible = true;
+    malla.visible = true; const g = l < 0 ? geoR : geo; if (malla.geometry !== g) malla.geometry = g;
     const p = ficha.nodo.position, alto = altoDe(ficha.pid) * (ficha.cuerpo.scale.y || 1) * ESCALA_NADIR, img = c.tex.image;
     malla.position.set(p.x, p.y - 0.02 * alto, p.z);      // los pies se hunden un pelo en la arena: siempre la tocan
     malla.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);      // siempre de cara a la cámara
     malla.scale.set(alto * img.width / img.height, alto, 1);
   }
-  function destruir() { mostrarFigura(); escena.remove(malla); geo.dispose(); mat.dispose(); for (const c of cache.values()) c.tex?.dispose(); }
+  function destruir() { mostrarFigura(); escena.remove(malla); geo.dispose(); geoR.dispose(); mat.dispose(); for (const c of cache.values()) c.tex?.dispose(); }
   return { actualizar, caras, tiene: (f) => { const c = caras(f); return c.anverso || c.reverso; }, destruir };
 }
