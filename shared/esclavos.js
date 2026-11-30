@@ -10,7 +10,7 @@
 //  - En combate, el de pelea sigue la regla 11.3 del reglamento extendido (pelea.js: esclavosArmados).
 //  - No se venden al mercado; un ladrón que te gana se los lleva con lo demás (11.3: «el ladrón los captura»).
 import { alfanjeEsclavoAlMercado } from './objetos.js';
-import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo, esclavosEn, sacarEsclavo, dejarEsclavoEn, devolverEsclava, esclavasPorCiudad } from './base.js';
+import { ok, err, log, pedir, registrar, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo, esclavosEn, sacarEsclavo, dejarEsclavoEn, devolverEsclava, esclavasPorCiudad } from './base.js';
 
 // Esclavas abisinias (Jorge, 28 de noviembre), al empezar el turno de su ama o amo: por cada una paga 2 dinares y gana una «noche de
 // placer» (+1 noche). Si no le alcanza para alguna, esa huye y queda a la venta en el bazar de la ciudad donde está: se anuncia
@@ -94,6 +94,12 @@ export function opciones(data, e, pid) {
     r.push({ k: 'esclavo', sub: 'amarrar', uid: c.uid, titulo: `Amarrar a tu ${nombreDe(c)} en el bazar de ${j.ciudad}`, texto: `Con el Lazo de camellero: pagas ${ESCLAVOS.amarre} dinares por cada turno tuyo en vez de su paga y lo recuperas gratis. Nadie más lo puede tomar. El lazo no se gasta.`, bloqueado: lazo ? undefined : 'Necesitas el Lazo de camellero.' });
   }
   for (const x of sueltosEn(e, j.ciudad)) r.push({ k: 'esclavo', sub: 'tomar', uid: x.carta.uid, titulo: `Tomar al ${nombreDe(x.carta)} que ${x.de === pid ? 'dejaste' : `dejó ${e.jugadores[x.de]?.nombre || 'alguien'}`} aquí`, texto: `Gratis. Desde ahora le pagas tú: ${ESCLAVOS.tipos[x.carta.ref].paga} dinar${ESCLAVOS.tipos[x.carta.ref].paga === 1 ? '' : 'es'} por turno.` });
+  // Jorge (30 nov): alquilar una esclava abisinia es un trato entre jugadores: el otro te paga 3 dinares y gana 15 noches del banco.
+  if (j.mano.some(esEsclava)) for (const o of clientesEsclava(e, pid)) {
+    const ya = t.alquiler?.[o.id];
+    r.push({ k: 'esclavo', sub: 'alquilar', uid: o.id, titulo: `Alquilarle una esclava abisinia a ${o.nombre}`, texto: `${o.nombre} te paga ${ALQUILER_ESCLAVA.dinares} dinares y pasa ${ALQUILER_ESCLAVA.noches} noches con ella (las gana del banco). Acción secundaria: no gasta la acción principal de nadie.`,
+      bloqueado: ya ? 'Ya se la ofreciste en este turno.' : o.dinares < ALQUILER_ESCLAVA.dinares ? `${o.nombre} no tiene ${ALQUILER_ESCLAVA.dinares} dinares.` : undefined });
+  }
   for (const x of amarradosDe(e, pid).filter((q) => q.ciudad === j.ciudad)) r.push({ k: 'esclavo', sub: 'recuperar', uid: x.carta.uid, titulo: `Recuperar a tu ${nombreDe(x.carta)} amarrado`, texto: 'Gratis. Vuelve a cobrar su paga desde tu siguiente turno.' });
   return r;
 }
@@ -118,6 +124,16 @@ export function accion(data, e, pid, a) {
     log(e, `${j.nombre} toma al ${nombreDe(x.carta)} que estaba en ${j.ciudad}${x.de !== pid ? ` (era de ${e.jugadores[x.de]?.nombre || 'alguien'})` : ''}.`, { pid });
     return ok();
   }
+  if (a.sub === 'alquilar') {
+    if (!j.mano.some(esEsclava)) return err('No tienes esclava abisinia.');
+    const o = clientesEsclava(e, pid).find((q) => q.id === a.uid); if (!o) return err('Tiene que ser otro jugador en tu misma ciudad.');
+    if (t.alquiler?.[o.id]) return err('Ya se la ofreciste en este turno.');
+    if (o.dinares < ALQUILER_ESCLAVA.dinares) return err(`${o.nombre} no tiene ${ALQUILER_ESCLAVA.dinares} dinares.`);
+    (t.alquiler ||= {})[o.id] = true;
+    pedir(e, { tipo: 'trato', para: [o.id], titulo: 'Alquilar una esclava abisinia', texto: `${j.nombre} te ofrece pasar ${ALQUILER_ESCLAVA.noches} noches con su esclava abisinia: le pagas ${ALQUILER_ESCLAVA.dinares} dinares y ganas ${ALQUILER_ESCLAVA.noches} noches. No gasta tu acción principal.`,
+      opciones: [{ id: 'si', texto: `Aceptar (pagar ${ALQUILER_ESCLAVA.dinares} dinares)`, desactivada: o.dinares < ALQUILER_ESCLAVA.dinares }, { id: 'no', texto: 'Rechazar' }], porDefecto: 'no', limiteMs: 45000, cont: { fn: 'esc.alquilar', args: { amo: pid } } });
+    return ok();
+  }
   if (a.sub === 'recuperar') {
     const x = amarradosDe(e, pid).find((q) => q.carta.uid === a.uid && q.ciudad === j.ciudad); if (!x) return err('No tienes ese esclavo amarrado aquí.');
     e.esclavosAmarrados.splice(e.esclavosAmarrados.indexOf(x), 1); j.mano.push(x.carta);
@@ -126,6 +142,24 @@ export function accion(data, e, pid, a) {
   }
   return err('Acción desconocida.');
 }
+
+// Alquilar una esclava abisinia (Jorge, 30 de noviembre): «es un trato que se puede dar entre jugadores. El amo gana 3 dinares que salen
+// de la cuenta del otro jugador; a cambio, el otro pasa 15 noches con la esclava (gana 15 noches del banco). No gasta la acción principal
+// de ninguno, es secundaria». Lo ofrece el amo en su turno, a otro jugador (no Yafar NPC) en su misma ciudad; una vez por turno a cada uno.
+export const ALQUILER_ESCLAVA = { dinares: 3, noches: 15 };
+const esEsclava = (c) => c.tipo === 'item' && c.ref === 'esclava';
+function clientesEsclava(e, pid) {
+  const j = e.jugadores[pid];
+  return Object.values(e.jugadores).filter((o) => o.id !== pid && !o.npc && !o.eliminado && !o.sacado && !o.transito && !o.perdido && o.ciudad === j.ciudad);
+}
+registrar('esc.alquilar', (data, e, args, resp) => {
+  const A = e.jugadores[args.amo], C = e.jugadores[resp.pid];
+  if (!A || !C) return;
+  if (resp.opcion !== 'si') { log(e, `${C.nombre} no acepta alquilar la esclava abisinia de ${A.nombre}.`, { pid: args.amo }); return; }
+  if (A.eliminado || C.eliminado || A.ciudad !== C.ciudad || !A.mano.some(esEsclava) || C.dinares < ALQUILER_ESCLAVA.dinares) { log(e, `El alquiler de la esclava abisinia de ${A.nombre} no se llevó a cabo.`, { pid: args.amo }); return; }
+  C.dinares -= ALQUILER_ESCLAVA.dinares; A.dinares += ALQUILER_ESCLAVA.dinares; C.noches += ALQUILER_ESCLAVA.noches;
+  log(e, `${C.nombre} le alquila una esclava abisinia a ${A.nombre}: le paga ${ALQUILER_ESCLAVA.dinares} dinares y gana ${ALQUILER_ESCLAVA.noches} noches.`, { pid: args.amo });
+});
 
 // Lo que se quedó en una ciudad (Jorge, 28 de noviembre: «en la ventana de ciudad sale que ahí hay uno»): esclavos y esclavas a la venta,
 // los que alguien dejó ahí y los amarrados. Para la ficha de ciudad (HojaCiudad).

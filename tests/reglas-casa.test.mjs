@@ -6555,3 +6555,23 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(vistos >= 1, 'se vio una pelea A con flecha');
   console.log(`flecha en la pelea A: segundo dado (${vistos} peleas, ${segundo} con segundo dado) OK`);
 }
+
+// Jorge (30 nov): alquilar una esclava abisinia es un trato entre jugadores: el amo cobra 3 dinares, el otro gana 15 noches; secundaria.
+{
+  const ESC = await import('../shared/esclavos.js');
+  const g = partida(['4', '7']); assert.ok(g.iniciar().ok);
+  const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+  for (const j of [A, B]) j.ciudad = 'Damasco';
+  darItem(e, A, 'esclava'); A.dinares = 10; B.dinares = 10; B.noches = 100;
+  turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+  const op = ESC.opciones(data, e, a).find((x) => x.sub === 'alquilar' && x.uid === b);
+  assert.ok(op && !op.bloqueado, 'sale la opción de alquilarle la esclava al otro jugador en tu ciudad');
+  assert.ok(!ESC.opciones(data, e, a).some((x) => x.sub === 'alquilar' && e.jugadores[x.uid]?.npc), 'a Yafar NPC no');
+  assert.ok(g.act(a, { t: 'esclavo', sub: 'alquilar', uid: b }).ok);
+  assert.equal(e.pend?.tipo, 'trato'); assert.deepEqual(e.pend.para, [b]);
+  assert.ok(g.act(b, { t: 'decidir', id: e.pend.id, opcion: 'si' }).ok);
+  assert.equal(A.dinares, 13, 'el amo gana 3'); assert.equal(B.dinares, 7, 'el otro paga 3'); assert.equal(B.noches, 115, 'y gana 15 noches');
+  assert.ok(!e.turno.principal, 'no gasta la acción principal');
+  assert.ok(!g.act(a, { t: 'esclavo', sub: 'alquilar', uid: b }).ok, 'una vez por turno a cada jugador');
+  console.log('alquilar una esclava abisinia OK');
+}
