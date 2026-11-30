@@ -6530,3 +6530,28 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.deepEqual(RET.entrenamientosVista({ jugadores: { j1: { extra: {} } } }, 'j1'), []);
   console.log('entrenamientos en la ventana de Retos OK');
 }
+
+// Jorge (30 nov, opción 2): en la pelea A, si la flecha le atinó al defensor y sale su número, tira otro dado: par, gana; impar, pierde.
+{
+  let vistos = 0, segundo = 0;
+  for (let k = 1; k <= 400 && (vistos < 4 || !segundo); k++) {
+    const g = partida(['4', '1'], {}, k); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+    for (const j of [A, B]) { j.ciudad = 'Damasco'; j.destreza = false; j.herido = false; j.extra.entrenado = {}; j.mano = j.mano.filter((c) => c.tipo !== 'item' && !(c.tipo === 'objeto' && c.ref === 'OB04')); }
+    darItem(e, A, 'arco'); darItem(e, A, 'flechas'); darItem(e, A, 'flechas'); darItem(e, A, 'alfanje'); A.dinares = 50; B.dinares = 30;
+    e.ronda = 4; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+    if (!g.act(a, { t: 'atacar', tipo: 'robo', objetivo: b }).ok) continue;
+    for (let n = 0; n < 8 && e.pend && e.pend.tipo !== 'numeros'; n++) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: e.pend.tipo === 'defensa' ? 'luchar' : e.pend.porDefecto });
+    if (e.pend?.tipo !== 'numeros' || !e.pelea?.mods?.[b]?.flecha) continue;
+    assert.match(e.pend.texto, /si sale tu número, tiras otro dado/);
+    assert.ok(g.act(b, { t: 'decidir', id: e.pend.id, opcion: ['4'] }).ok);
+    const dA = [e.dados, ...e.colaDados].filter(Boolean).find((d) => d.grupos?.[0]?.etq?.includes('no tiene armas ni destreza'));
+    assert.ok(dA, 'sale el dado de la pelea A');
+    const [x, y] = dA.valores, gana = x === 4 && y % 2 === 0;
+    assert.equal(dA.valores.length, x === 4 ? 2 : 1, 'el segundo dado solo si cae su número');
+    assert.equal(B.dinares >= 30, gana, `sale ${x}${y ? ` y ${y}` : ''}: ${gana ? 'gana' : 'pierde'}`);
+    vistos++; if (x === 4) segundo++;
+  }
+  assert.ok(vistos >= 1, 'se vio una pelea A con flecha');
+  console.log(`flecha en la pelea A: segundo dado (${vistos} peleas, ${segundo} con segundo dado) OK`);
+}

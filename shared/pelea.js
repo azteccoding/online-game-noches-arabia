@@ -570,7 +570,7 @@ function pasoCategoria(data, e) {
   if (cat === 'A') {
     const dos = numerosEscudo(e, P, def);
     if (!esNPC(e, def)) {
-      pedir(e, { tipo: 'numeros', para: [def], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `No tienes armas ni destreza: tomas piedras, vidrios y palos del suelo. ${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de tus números' : 'tu número'}, ganas la pelea; si no, la gana tu rival. En un ataque a muerte, el golpe de gracia es que el dado caiga a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}.`,
+      pedir(e, { tipo: 'numeros', para: [def], titulo: dos > 1 ? 'Di tus dos números' : 'Di tu número', texto: `No tienes armas ni destreza: tomas piedras, vidrios y palos del suelo. ${P.mods?.[def]?.flecha ? 'La flecha te dio: si sale tu número, tiras otro dado; con par ganas, con impar pierdes. ' : ''}${dos > 1 ? 'Como llevas tu escudo de cuero, eliges DOS números del 1 al 6' : 'Elige un número del 1 al 6'} y luego tira un dado: si sale ${dos > 1 ? 'uno de tus números' : 'tu número'}, ganas la pelea; si no, la gana tu rival. En un ataque a muerte, el golpe de gracia es que el dado caiga a 3 o más de ${dos > 1 ? 'tu número más cercano' : 'tu número'}.`,
         modo: 'multi', min: dos, max: dos, opciones: [1, 2, 3, 4, 5, 6].map((n) => ({ id: String(n), texto: String(n) })), porDefecto: dos > 1 ? ['3', '4'] : ['3'], cont: { fn: 'pelea.numeros', args: {} } });
       return ok();
     }
@@ -606,11 +606,18 @@ function resolverA(data, e, numeros) {
   const atk = P.atk, def = P.def, nA = nPel(e, P, atk), nD = nPel(e, P, def);
   const ns = Array.isArray(numeros) ? numeros : [Number(numeros) || 3], numero = listaNum(ns);
   // Golpe de gracia en A (Jorge, 09:20: «sí aplica también a esas víctimas»): la diferencia entre el dado y el número dicho (el más cercano); si cae, 0.
-  const x = dado(e), ganaDef = ns.includes(x), r = { ganaAtk: !ganaDef, empate: false, margen: Math.min(...ns.map((n) => Math.abs(x - n))) };
+  // Jorge (30 nov, eligió la opción 2): si la flecha le atinó y sale su número, tira otro dado: par, gana; impar, pierde (sin golpe de
+  // gracia: su número sí cayó).
+  const flechado = !!P.mods?.[def]?.flecha;
+  const x = dado(e), cae = ns.includes(x), y = flechado && cae ? dado(e) : null, ganaDef = cae && (y == null || par(y));
+  const r = { ganaAtk: !ganaDef, empate: false, margen: Math.min(...ns.map((n) => Math.abs(x - n))) };
   const pre = [...(P.inicio || [])];
-  if (P.mods?.[atk]?.flecha || P.mods?.[def]?.flecha) pre.push('En una pelea sin armas ni destreza (A) la flecha ya no cambia nada: solo cuenta el número.');
-  mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo: P.titulo, grupos: [{ etq: `${nD} no tiene armas ni destreza: toma piedras y palos, dijo ${numero}${ns.length > 1 ? ' (con su escudo de cuero)' : ''} y tira un dado. Si sale ${numero}, gana la pelea; si no, gana ${nA}`, valores: [x] }],
-    resumen: [...pre, `${nD} dijo ${numero} y sale ${x}: ${ganaDef ? `¡cae su número! Gana ${nD}.` : `no cae su número. Gana ${nA}.`}`, textoConsecuencia(e, P, r)] });
+  if (P.mods?.[atk]?.flecha) pre.push(`En una pelea sin armas ni destreza (A) solo tira ${nD}: la flecha que le dio a ${nA} no cambia nada.`);
+  const grupos = [{ etq: `${nD} no tiene armas ni destreza: toma piedras y palos, dijo ${numero}${ns.length > 1 ? ' (con su escudo de cuero)' : ''} y tira un dado. Si sale ${numero}, ${flechado ? 'como la flecha le dio, tira otro dado: par, gana; impar, pierde' : 'gana la pelea'}; si no, gana ${nA}`, valores: [x] }];
+  if (y != null) grupos.push({ etq: `La flecha le dio a ${nD}: segundo dado. Par, gana ${nD}; impar, gana ${nA}`, valores: [y] });
+  const dice = !cae ? `no cae su número. Gana ${nA}.` : y == null ? `¡cae su número! Gana ${nD}.` : `¡cae su número!, pero la flecha le dio: segundo dado ${y} (${par(y) ? 'par' : 'impar'}). ${par(y) ? `Gana ${nD}.` : `Gana ${nA}.`}`;
+  mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo: P.titulo, grupos,
+    resumen: [...pre, `${nD} dijo ${numero} y sale ${x}: ${dice}`, textoConsecuencia(e, P, r)] });
   return aplicar(data, e, r);
 }
 
