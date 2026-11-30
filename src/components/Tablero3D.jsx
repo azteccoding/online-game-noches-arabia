@@ -50,6 +50,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   const rivalVisto = useRef(0), nPelea = e3d?.pelea?.figura && e3d.pelea.activa ? e3d.pelea.n : 0;
   if (nPelea && !hayCola) rivalVisto.current = nPelea;
   const conRival = !!nPelea && rivalVisto.current === nPelea;
+  const esperaMuerte = hayCola || (!!dados && !dados.cerrados?.includes(miId));
 
   // --- Crear y destruir la escena
   useEffect(() => {
@@ -82,6 +83,10 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
     const esc = escenaActual(); if (!lista || !esc) return;
     const ahora = fichasDe(jugadores, e3d, turnoPid, conRival);
     const antes = previo.current;
+    // Jorge (30 nov): «Yafar murió y hasta se oyó su alarido final, pero la ventana del resultado estaba abierta». Quien muere sigue en
+    // pie mientras tengas abierta la ventana de los dados o quede una carta por cerrar; su muerte (y su grito) va después.
+    // (A quien matan los Asesinos no: su animación ya va tras los últimos dados.)
+    if (antes && esperaMuerte) for (const id of Object.keys(antes)) if (!id.startsWith('npc:') && !ahora.some((f) => f.id === id) && jugadores[id]?.eliminado && !e3d?.asesinados?.[id]) ahora.push(antes[id]);
     previo.current = Object.fromEntries(ahora.map((f) => [f.id, f]));
     const limpio = ({ viajeN, medio, laudN, laudTexto, laudCallado, desde, ...f }) => f;
     if (!antes) { esc.ponerJugadores(ahora.map(limpio)).then(() => { if (previo.current?.[miId]) return esc.enfocar(miId, { duracion: 1.6, distancia: DISTANCIA_INICIO }); }).catch((err) => console.warn('[3D]', err)); return; }
@@ -119,7 +124,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
       });
       else if (f.laudCallado && !a.laudCallado && f.laudN === a.laudN) esc.callarLaud(f.id);
     }
-  }, [lista, jugadores, e3d, turnoPid, miId, conRival]);
+  }, [lista, jugadores, e3d, turnoPid, miId, conRival, esperaMuerte]);
 
   // --- Ciudades tomadas por los cruzados, y ciudades a las que puedes viajar
   const huellaQuemadas = (quemadas || []).join('|');
