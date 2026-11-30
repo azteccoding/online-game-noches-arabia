@@ -733,6 +733,24 @@ export function recibirDestreza(data, e, pid, { inicio = false } = {}) {
   }
 }
 HOOK.recibirDestreza = recibirDestreza;
+// Jorge (30 nov): «debe salirte en la ventana de retos que estás entrenando con cimitarra y que al iniciar tu próximo turno te la
+// darán»; «lo mismo para los demás entrenamientos». Lo que la ventana de Retos enseña de cada entrenamiento pendiente.
+const NOMBRE_ARMA_ENT = { cimitarra: 'la cimitarra', jambiya: 'la jambiya', alfanje: 'el alfanje', arco: 'el arco' };
+const listaArmasEnt = (xs) => { const l = xs.map((r) => NOMBRE_ARMA_ENT[r] || r); return l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) : l[0]; };
+export function entrenamientosVista(e, pid) {
+  const j = e.jugadores[pid];
+  return (j?.extra?.destrezaPend || []).map((q) => {
+    const carta = q.de || ARTE_ARMA[q.arma] || null;
+    if (q.t === 'arma') return { id: `arma:${q.arma}`, carta, titulo: `Entrenando con ${NOMBRE_ARMA_ENT[q.arma] || q.arma}`, texto: `Al iniciar tu próximo turno te darán la destreza con ${NOMBRE_ARMA_ENT[q.arma] || q.arma}.` };
+    if (q.t === 'armasR54') return { id: 'R54', carta, titulo: `Entrenando con ${listaArmasEnt(q.armas)} (ejército del sultán)`, texto: `Al iniciar tu próximo turno te darán la destreza con ${listaArmasEnt(q.armas)}.` };
+    if (q.t === 'arcoMaximo') return { id: 'R51', carta, titulo: 'Entrenando: destreza máxima en arco', texto: 'Al iniciar tu próximo turno tus flechas siempre acertarán.' };
+    if (q.t === 'general') {
+      const falta = q.turno != null ? Math.max(0, q.turno - (j.turnos || 0)) : 0;
+      return { id: 'general', carta: carta || 'R25', titulo: 'Entrenando la destreza con armas (Estambul)', texto: falta >= 1 ? 'Tu próximo turno lo pasas entrenando; al terminarlo te darán la destreza.' : 'Al iniciar tu próximo turno te darán la destreza.' };
+    }
+    return null;
+  }).filter(Boolean);
+}
 function entrenarArma(e, pid, id) {
   const j = e.jugadores[pid], { arma, costo } = ENTRENAMIENTOS[id];
   // Jorge (27 de noviembre): el entrenamiento con jambiya, cimitarra o alfanje se recibe al iniciar la ronda siguiente, no al terminar el turno

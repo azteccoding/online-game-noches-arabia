@@ -7,8 +7,10 @@ const DADOS = { dadosCairo: 'Dados del Cairo', dadosPersia: 'Dados de Persia' };
 export function equipo(s) {
   const mano = (s?.mano || []).filter((c) => c.tipo === 'item');
   const n = (ref) => mano.filter((c) => c.ref === ref).length;
-  const lista = (mapa) => Object.entries(mapa).filter(([ref]) => n(ref)).map(([ref, nom]) => (n(ref) > 1 ? `${nom} (${n(ref)})` : nom));
-  const armas = lista(ARMAS).map((x) => (x === 'Arco' ? `Arco (${n('flechas')} flecha${n('flechas') === 1 ? '' : 's'})` : x));
+  // Jorge (30 nov): «Arco (2)» confundía con las flechas. Cuántos llevas va adelante («2 x Arco») y entre paréntesis solo las flechas.
+  const lista = (mapa) => Object.entries(mapa).filter(([ref]) => n(ref)).map(([ref, nom]) => (n(ref) > 1 ? `${n(ref)} x ${nom}` : nom));
+  const flechas = `${n('flechas')} flecha${n('flechas') === 1 ? '' : 's'}`;
+  const armas = Object.entries(ARMAS).filter(([ref]) => n(ref)).map(([ref, nom]) => `${n(ref) > 1 ? `${n(ref)} x ` : ''}${nom}${ref === 'arco' ? ` (${flechas})` : ''}`);
   const conVida = vidaAnimales(s).map((a) => a.texto);   // «🐎 Caballo: 3 turnos» (los animales, con su vida)
   const transporte = conVida.length ? [...conVida, ...lista({ alfombra: TRANSPORTE.alfombra })] : lista(TRANSPORTE);
   return { armas, transporte, dados: lista(DADOS) };
