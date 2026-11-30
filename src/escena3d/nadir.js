@@ -6,12 +6,29 @@ import { altoDe } from './figuras.js';
 
 export const ESCALA_NADIR = 1;       // la versión nadir mide lo mismo que la figura normal: conserva su estatura frente a los demás
 
+// Jorge (30 nov: «se sigue viendo tremendamente brillante y transparente»): la culpa eran las reducciones (mipmaps) que la tarjeta de
+// video arma sola con esta pintura: de cerca salían deslavadas, como con un velo blanco encima. Aquí se arman a mano con el lienzo del
+// navegador, que respeta la transparencia, y la pintura se ve con sus colores de verdad.
+function texturaConMipmaps(img) {
+  const niveles = [];
+  let w = img.width, h = img.height, fuente = img;
+  for (;;) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(fuente, 0, 0, w, h); niveles.push(cv);
+    if (w === 1 && h === 1) break;
+    fuente = cv; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+  }
+  const tx = new THREE.Texture(niveles[0]); tx.mipmaps = niveles; tx.generateMipmaps = false; tx.minFilter = THREE.LinearMipmapLinearFilter;
+  tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; tx.needsUpdate = true;
+  return tx;
+}
+
 export function crearPinturaNadir(escena, dir, alCargar) {
   const cache = new Map();
   function cargar(nombre) {
     let c = cache.get(nombre); if (c) return c;
     c = { estado: 'cargando', tex: null }; cache.set(nombre, c);
-    new THREE.TextureLoader().load(`${dir}${nombre}.webp`, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; c.tex = tx; c.estado = 'si'; alCargar?.(); }, undefined, () => { c.estado = 'no'; });
+    new THREE.ImageLoader().load(`${dir}${nombre}.webp`, (img) => { c.tex = texturaConMipmaps(img); c.estado = 'si'; alCargar?.(); }, undefined, () => { c.estado = 'no'; });
     return c;
   }
   const lado = (id, l) => cargar(l < 0 ? `nadir-${id}-r` : `nadir-${id}`);
@@ -21,7 +38,9 @@ export function crearPinturaNadir(escena, dir, alCargar) {
     return { anverso: lado(ficha.pid, 1).estado === 'si', reverso: lado(ficha.pid, -1).estado === 'si' };
   }
   const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);      // apoyada por los pies
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, alphaTest: 0.02, side: THREE.DoubleSide, depthWrite: true });
+  // Jorge (30 nov: «se sigue viendo tremendamente brillante y transparente»): el mismo material que las figuras (recibe la luz del sol, de
+  // la hora y del cielo); antes era un MeshBasicMaterial, que no se ilumina y salía a todo brillo. Opaca y con el mismo recorte que ellas.
+  const mat = new THREE.MeshStandardMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.86, metalness: 0, envMapIntensity: 0.55 });
   const malla = new THREE.Mesh(geo, mat); malla.visible = false; malla.renderOrder = 6; escena.add(malla);
   let oculta = null;
   function mostrarFigura() { if (oculta) { oculta.cuerpo.visible = true; oculta = null; } }
@@ -31,12 +50,12 @@ export function crearPinturaNadir(escena, dir, alCargar) {
     const c = ficha?.pid && l ? lado(ficha.pid, l) : null;
     const x = c?.estado === 'si' ? Math.min(1, Math.max(0, (t - 0.25) / 0.4)) : 0, k = x * x * (3 - 2 * x);
     if (oculta && (oculta !== ficha || k < 0.5)) mostrarFigura();
-    if (k <= 0.001) { malla.visible = false; return; }
-    if (k >= 0.5 && oculta !== ficha) { ficha.cuerpo.visible = false; oculta = ficha; }
+    // sin mezcla: hasta la mitad del acercamiento se ve la figura 3D; de ahí en adelante, solo la pintura, entera (antes, en esa franja
+    // se veían las dos a medias y la pintura parecía transparente)
+    if (k < 0.5) { malla.visible = false; return; }
+    if (oculta !== ficha) { ficha.cuerpo.visible = false; oculta = ficha; }
     if (mat.map !== c.tex) { mat.map = c.tex; mat.needsUpdate = true; }
-    // Jorge (29 nov: «¿por qué se ve tan transparente?»): la pintura ya está entera (opaca) cuando la figura 3D se esconde (k = 0.5);
-    // antes llegaba a opaca solo con la cámara hasta el fondo y, a medio acercamiento, se veía el cielo a través de ella.
-    mat.opacity = Math.min(1, 2 * k); malla.visible = true;
+    malla.visible = true;
     const p = ficha.nodo.position, alto = altoDe(ficha.pid) * (ficha.cuerpo.scale.y || 1) * ESCALA_NADIR, img = c.tex.image;
     malla.position.set(p.x, p.y - 0.02 * alto, p.z);      // los pies se hunden un pelo en la arena: siempre la tocan
     malla.rotation.set(0, Math.atan2(cam.position.x - p.x, cam.position.z - p.z), 0);      // siempre de cara a la cámara
