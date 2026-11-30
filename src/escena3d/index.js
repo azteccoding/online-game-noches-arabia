@@ -237,7 +237,7 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
     if (atenuada && ahora - ultimoDibujo < (enMovimiento() ? 46 : 190)) { raf = requestAnimationFrame(cuadro); return; }
     const realCuadro = ultimoDibujo ? (ahora - ultimoDibujo) / 1000 : 0.016; ultimoDibujo = ahora; cuadros++;
     const vista0 = camara.leer(), esc = Math.min(1.5, Math.max(1, (vista0.d / 22) ** 0.45));
-    conIfrit = false; escPrevia = esc; fichas.mirarDesde(camara.cam.position);
+    conIfrit = false; escPrevia = esc; fichas.mirarDesde(camara.cam.position, camara.cam);
     const golpes = pelea.golpeando || asesinos.activo;      // los Asesinos también despejan la pantalla mientras atacan
     if (golpes !== !!estado.peleaVista) { estado.peleaVista = golpes; llamar("alPelear", estado.peleaVista); }      // golpes o flecha en marcha: la pantalla se despeja
     // Jorge (25 de noviembre): ningún monito da vueltas solo por acercarte (giraCerca queda apagado para todos). Tu monito gira

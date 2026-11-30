@@ -562,7 +562,10 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
 
   // Desde dónde se mira (posición de la cámara): las figuras vistas de perfil enseñan su costado pintado.
   const ojo = new THREE.Vector3(0, 10, 20);
-  function mirarDesde(p) { ojo.copy(p); }
+  // Cuánto mira hacia abajo la cámara (Jorge, 30 nov: a pie de calle, al acercarse mucho a un monito, éste se acostaba en su pintura
+  // cenital porque desde sus pies la cámara quedaba casi encima). La cenital solo entra si además la cámara mira casi a plomo.
+  const dirCam = new THREE.Vector3(); let picada = Math.PI / 2;
+  function mirarDesde(p, cam = null) { ojo.copy(p); if (cam) { cam.getWorldDirection(dirCam); picada = Math.asin(Math.min(1, Math.max(-1, -dirCam.y))); } }
   let sucio = false;
   function actualizar(t, dt, s = 1) {
     sucio = cambios; cambios = false;
@@ -574,7 +577,7 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
       if (antes !== f.nivel || f.elegida || f.rival) sucio = true;
       const mat = f.fig?.material, M = f.montura, esAlf = f.transporte === 'alfombra';
       const desde = Math.atan2(ojo.x - f.nodo.position.x, ojo.z - f.nodo.position.z) - f.giro;
-      if (f.fig) { if (f.fig.ponerElevacion) f.fig.ponerElevacion(Math.atan2(ojo.y - f.nodo.position.y, Math.hypot(ojo.x - f.nodo.position.x, ojo.z - f.nodo.position.z))); if (f.fig.ponerAzimut) { f.fig.ponerAzimut(desde); if (f.fig.sombraCambio?.()) sucio = true; } else f.fig.ponerLado(paso(0.42, 0.85, Math.abs(Math.sin(desde)))); }
+      if (f.fig) { if (f.fig.ponerElevacion) f.fig.ponerElevacion(Math.min(picada, Math.atan2(ojo.y - f.nodo.position.y, Math.hypot(ojo.x - f.nodo.position.x, ojo.z - f.nodo.position.z)))); if (f.fig.ponerAzimut) { f.fig.ponerAzimut(desde); if (f.fig.sombraCambio?.()) sucio = true; } else f.fig.ponerLado(paso(0.42, 0.85, Math.abs(Math.sin(desde)))); }
       if (f.laud && (f.control || f.viaje)) terminarLaud(f, false);      // una pelea o un viaje cortan la tocada
       if (f.control) {      // la pelea lleva la ficha: aquí solo se apagan los adornos de reposo y se da vuelo a las telas
         sucio = true; f.control(f, t, dt, s);
