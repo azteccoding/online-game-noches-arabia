@@ -16,7 +16,7 @@ assert.equal(cartaEspera({ cola0: 12, dados: null, votoPendiente: true }), true,
   const { alertaVisible } = await import('../src/game/orden.js');
   assert.equal(alertaVisible({ leyendo: 18, porLeer: 18, id: 20 }), false, 'primero se cierra la carta del reto');
   assert.equal(alertaVisible({ leyendo: null, porLeer: null, id: 20 }), true, 'cerrada la carta, sale el desenlace');
-  assert.equal(alertaVisible({ leyendo: 25, porLeer: 25, id: 20 }), true, 'una carta posterior no la tapa');
+  assert.equal(alertaVisible({ leyendo: 25, porLeer: 25, id: 20 }), false, 'Jorge, 30 nov: espera a que se cierren TODAS las cartas en fila');
 }
 // El genio en el 3D (Jorge, 27 de noviembre): mientras sale, nada; luego su carta; luego el botón «Pedir un deseo»; la ventana solo al tocarlo
 {

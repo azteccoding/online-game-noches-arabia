@@ -2,7 +2,7 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 import { DATA, tablero, pjDe } from '../game/data.js';
 import { crearEscena } from '../escena3d/index.js';
 import { ponerEscena, escenaActual, enCola, viajeDe, quietos, dadosDePelea, armaDePelea, esperarAsesinos } from '../game/escena3d.js';
-import { marcarIfrit, avisar } from '../game/store.js';
+import { marcarIfrit, avisar, useJuego } from '../game/store.js';
 import { SONIDOS } from '../escena3d/banco/sonidos.js';
 import { leerAjusteSonido, guardarAjusteSonido } from '../game/sonidos3d.js';
 import '../styles/board.css';      // el marco del tablero y los botones de la esquina (girar, vista general, centrar, sonido) viven ahí
@@ -14,10 +14,12 @@ const COLORES_PJ = { 1: '#b3202a', 2: '#2a8a8a', 3: '#5a5fc0', 4: '#3d7a4a', 5: 
 const DISTANCIA_INICIO = 16;   // la cámara empieza cerca de tu personaje, no en la vista de toda la mesa
 const IFRIT_MAX_MS = 9000;   // si la animación no terminara, la carta del genio sale igual
 
-function fichasDe(jugadores, e3d, turnoPid) {
+function fichasDe(jugadores, e3d, turnoPid, conRival = true) {
   // Jorge (28 de noviembre, BUG5): el esposo de Zein (Ira del cornudo, la Giralda) sale en el tablero mientras duran los dados de su
   // pelea, en la ciudad de quien pelea con él; luego se va (con la cola de animaciones, para no cortar el choque).
-  const P = e3d?.pelea, rival = P?.figura && P.activa && jugadores[P.def] ? [{ id: P.atk, nombre: P.nombre || 'NPC', personaje: P.figura, color: '#7a1e1e', ciudad: P.ciudad || jugadores[P.def].ciudad, arma: P.armaNPC || '', desde: P.desde || null, escudo: false, transporte: null, silla: false, alforja: false, turno: false, esclavo: false, cargador: false, esclavosMas: '', viajeN: 0, medio: null, laudN: 0, laudTexto: '', laudCallado: false, laudPieza: 1 }] : [];
+  // Jorge (30 nov): «salió el monito del esposo de zein antes de que saliera su carta… siempre deben salir las consecuencias después
+  // de las cartas»: conRival es falso mientras quede alguna carta en fila sin cerrar (ver rivalVisible abajo).
+  const P = e3d?.pelea, rival = conRival && P?.figura && P.activa && jugadores[P.def] ? [{ id: P.atk, nombre: P.nombre || 'NPC', personaje: P.figura, color: '#7a1e1e', ciudad: P.ciudad || jugadores[P.def].ciudad, arma: P.armaNPC || '', desde: P.desde || null, escudo: false, transporte: null, silla: false, alforja: false, turno: false, esclavo: false, cargador: false, esclavosMas: '', viajeN: 0, medio: null, laudN: 0, laudTexto: '', laudCallado: false, laudPieza: 1 }] : [];
   return Object.values(jugadores).filter((j) => j.pj && !j.eliminado && !j.sacado).map((j) => ({
     id: j.id, nombre: j.nombre, personaje: j.pj, color: COLORES_PJ[j.pj] || '#b3202a', ciudad: j.ciudad,
     arma: e3d?.jugadores?.[j.id]?.arma || '', escudo: !!e3d?.jugadores?.[j.id]?.escudo, transporte: e3d?.jugadores?.[j.id]?.transporte || null, turno: j.id === turnoPid,
@@ -42,6 +44,12 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   const previo = useRef(null);            // fichas tal como las conoce la escena
   const alCiudad = useRef(onCiudad); alCiudad.current = onCiudad;
   const datos = useRef({ jugadores, e3d }); datos.current = { jugadores, e3d };
+  // El monito de un NPC que pelea (el esposo de Zein) no sale mientras quede una carta en fila sin cerrar; ya en el tablero, se queda
+  // hasta que acabe su pelea aunque llegue otra carta.
+  const hayCola = useJuego((x) => x.cartaPorLeer != null || x.cartaEnPantalla != null);
+  const rivalVisto = useRef(0), nPelea = e3d?.pelea?.figura && e3d.pelea.activa ? e3d.pelea.n : 0;
+  if (nPelea && !hayCola) rivalVisto.current = nPelea;
+  const conRival = !!nPelea && rivalVisto.current === nPelea;
 
   // --- Crear y destruir la escena
   useEffect(() => {
@@ -72,7 +80,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   // --- Fichas: altas, bajas, cambios y viajes
   useEffect(() => {
     const esc = escenaActual(); if (!lista || !esc) return;
-    const ahora = fichasDe(jugadores, e3d, turnoPid);
+    const ahora = fichasDe(jugadores, e3d, turnoPid, conRival);
     const antes = previo.current;
     previo.current = Object.fromEntries(ahora.map((f) => [f.id, f]));
     const limpio = ({ viajeN, medio, laudN, laudTexto, laudCallado, desde, ...f }) => f;
@@ -111,7 +119,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
       });
       else if (f.laudCallado && !a.laudCallado && f.laudN === a.laudN) esc.callarLaud(f.id);
     }
-  }, [lista, jugadores, e3d, turnoPid, miId]);
+  }, [lista, jugadores, e3d, turnoPid, miId, conRival]);
 
   // --- Ciudades tomadas por los cruzados, y ciudades a las que puedes viajar
   const huellaQuemadas = (quemadas || []).join('|');

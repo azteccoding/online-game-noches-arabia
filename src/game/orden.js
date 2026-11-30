@@ -21,8 +21,9 @@ export function decisionVisible({ leyendo, porLeer, dados, yo }) {
 }
 // ¿Sale ya la alerta con el desenlace de tu reto? (Jorge, 21 de noviembre) Nunca encima de la carta del reto ni de otra carta anterior a ella:
 // primero se lee y se cierra la carta, y solo entonces el desenlace (que dura 5 s desde que se ve).
-export function alertaVisible({ leyendo, porLeer, id }) {
-  return !((leyendo != null && leyendo < id) || (porLeer != null && porLeer < id));
+// Jorge (30 nov): y no solo esa carta: la alerta espera a que se cierren TODAS las cartas en fila, para salir junto con el «−N» de la barra.
+export function alertaVisible({ leyendo, porLeer }) {
+  return leyendo == null && porLeer == null;
 }
 // Carta que explica una tirada según su motivo: los eventos y las históricas usan su id en minúsculas ('e11', 'h12'); las EJ, 'ej:EJ26'; los retos, 'reto:R3'.
 export function cartaDelMotivo(motivo) {

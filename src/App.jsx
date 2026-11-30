@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useJuego, iniciarJuego, leer, avisar, avisarPerdida, enviar, cerrarAviso } from './game/store.js';
 import { ACCIONES } from './game/protocol.js';
 import { alertaVisible } from './game/orden.js';
+import { cartaSinCerrar } from './game/lectura.js';
 import { DATA } from './game/data.js';
 import { useLienzo, LienzoCtx } from './hooks/useLienzo.js';
 import Entrada from './components/Entrada.jsx';
@@ -62,13 +63,22 @@ function Juego({ lienzo }) {
   useEffect(() => { quitarInicioCarga(); }, []);
   const faseAntes = useRef(null);
   useEffect(() => { if (faseAntes.current === 'lobby' && s?.fase === 'juego') mostrarInicio(); faseAntes.current = s?.fase ?? null; }, [s?.fase]);
+  const leyendo = useJuego((x) => x.cartaEnPantalla), porLeer = useJuego((x) => x.cartaPorLeer);
   // Avisos verdes: premios propios (dinares o noches que suben) y comienzo de cada ronda.
   const prev = useRef(null);
   useEffect(() => {
     const mi = s?.jugadores?.[s.yo];
     if (!s || !mi || s.fase !== 'juego') { prev.current = null; return; }
     const propia = Math.max(0, ...(s.anuncios || []).filter((a) => a.propio).map((a) => a.id));   // última alerta con el desenlace de un reto propio
-    const p = prev.current; prev.current = { din: mi.dinares, noc: mi.noches, ronda: s.ronda, logN: s.log.length ? s.log[s.log.length - 1].n || 0 : 0, propia };
+    const p = prev.current;
+    // Jorge (30 nov): «las alertas en rojo que dicen que perdiste ocurren al mismo tiempo que la animación de pérdida de dinares o
+    // noches, es decir hasta haber cerrado TODAS las cartas en fila». Mientras quede una carta por cerrar, el aviso espera (la cuenta
+    // se hace contra lo último que se vio sin cartas) y sale junto con el «−N» de la barra.
+    if (p && (cartaSinCerrar(s) || leyendo != null || porLeer != null)) {
+      if (s.ronda > p.ronda) { avisar(`Comienza la ronda ${s.ronda}`); p.ronda = s.ronda; }
+      return;
+    }
+    prev.current = { din: mi.dinares, noc: mi.noches, ronda: s.ronda, logN: s.log.length ? s.log[s.log.length - 1].n || 0 : 0, propia };
     if (!p) return;
     if (s.ronda > p.ronda) avisar(`Comienza la ronda ${s.ronda}`);
     if (propia > p.propia) return;   // el desenlace del reto ya dice qué ganaste y qué perdiste: no se repite en otro aviso
@@ -81,7 +91,7 @@ function Juego({ lienzo }) {
       const motivo = s.log.filter((l) => (l.n || 0) > p.logN && !l.saldo && (l.pid === s.yo || l.texto.includes(mi.nombre))).pop()?.texto;
       avisar(`Ganaste ${[dd > 0 && `${dd} dinares`, dn > 0 && `${dn} noches`].filter(Boolean).join(' y ')}${motivo ? ': ' + motivo : ''}`);
     }
-  }, [s]);
+  }, [s, leyendo, porLeer]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // El panel de Acciones se cierra solo al viajar, al usar la acción principal o al comprar/vender; se vuelve a abrir a mano.
   const huellaAcc = s?.jugadores?.[s.yo] ? `${s.jugadores[s.yo].ciudad}|${s.turno?.principal}|${s.jugadores[s.yo].dinares}|${s.mano?.length}` : '';
@@ -99,7 +109,6 @@ function Juego({ lienzo }) {
     if (!s?.anuncios || anunciosVistos) return;
     setAnunciosVistos(new Set(s.anuncios.filter((a) => s.ahora - a.t > 20000).map((a) => a.id)));   // al entrar o recargar, los viejos ya no salen
   }, [s?.anuncios]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const leyendo = useJuego((x) => x.cartaEnPantalla), porLeer = useJuego((x) => x.cartaPorLeer);
   const anuncios = !anunciosVistos || s?.dados ? [] : (s?.anuncios || []).filter((a) => !anunciosVistos.has(a.id) && (!a.propio || alertaVisible({ leyendo, porLeer, id: a.id }))).slice(-3);
   // Cuando alguien se mueve de ciudad se cierran las ventanas abiertas en todas las pantallas; los dados y las decisiones siguen.
   const huellaCiudades = s ? Object.values(s.jugadores).map((j) => j.id + j.ciudad).join() : '';
