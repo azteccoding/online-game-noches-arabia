@@ -163,18 +163,18 @@ const listaBonos = (b) => (b.partes.length ? b.partes.join(', ') : 'sin bonos');
 // Categoría D, paso a paso (Jorge, 28 de noviembre: «son dos tiradas, una con un dado, y explicarás qué pasó, y luego otra con dos»):
 // 1) cada uno tira su dado de ventaja (primero el atacante, luego el defensor) y se dice quién se lleva el +1; 2) cada uno tira sus
 // 2 dados y sale el desglose. Cada ventana dice antes por qué se tira y después qué pasó. rondas: una por tirada (más si alguien repite).
-function mostrarPelea(data, e, { atk, def, bA, bD, rondas, inicio = [], cierre = [], titulo = null, final = null }) {
+function mostrarPelea(data, e, { atk, def, bA, bD, rondas, inicio = [], cierre = [], titulo = null, final = null, peleaId = null }) {
   const P = e.pelea, nA = nPel(e, P, atk), nD = nPel(e, P, def);
   rondas.forEach((x, k) => {
     const ultimo = k === rondas.length - 1;
     const pre = [...(k === 0 ? inicio : []), ...(x.previa ? [x.previa] : [])];
-    mostrarDados(e, { por: atk, npc: esNPC(e, atk), motivo: 'pelea', titulo, grupos: [{ etq: `${nA}: dado de ventaja. Quien saque más suma +1 al final; si empatan, es de quien se defiende`, valores: [x.vA] }], resumen: [...pre, `${nA} saca ${x.vA} en su dado de ventaja.`] });
-    mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo, grupos: [{ etq: `${nD}: dado de ventaja (${nA} sacó ${x.vA})`, valores: [x.vB] }], resumen: [x.vA === x.vB ? `${nD} saca ${x.vB}: empatan, y la ventaja (+1) es de quien se defiende, ${nD}.` : `${nD} saca ${x.vB}: la ventaja (+1) es para ${x.ventA ? nA : nD}.`] });
-    mostrarDados(e, { por: atk, npc: esNPC(e, atk), motivo: 'pelea', titulo, grupos: [{ etq: `${nA}: 2 dados, más sus bonos (${listaBonos(bA)})`, valores: x.rA }], resumen: [`${nA}: ${partesBando(x.rA, bA, bD, x.ventA, x.extraA, false, x.jamA).join(' · ')} → total ${x.tA}.`] });
+    mostrarDados(e, { por: atk, npc: esNPC(e, atk), motivo: 'pelea', titulo, pelea: peleaId, grupos: [{ etq: `${nA}: dado de ventaja. Quien saque más suma +1 al final; si empatan, es de quien se defiende`, valores: [x.vA] }], resumen: [...pre, `${nA} saca ${x.vA} en su dado de ventaja.`] });
+    mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo, pelea: peleaId, grupos: [{ etq: `${nD}: dado de ventaja (${nA} sacó ${x.vA})`, valores: [x.vB] }], resumen: [x.vA === x.vB ? `${nD} saca ${x.vB}: empatan, y la ventaja (+1) es de quien se defiende, ${nD}.` : `${nD} saca ${x.vB}: la ventaja (+1) es para ${x.ventA ? nA : nD}.`] });
+    mostrarDados(e, { por: atk, npc: esNPC(e, atk), motivo: 'pelea', titulo, pelea: peleaId, grupos: [{ etq: `${nA}: 2 dados, más sus bonos (${listaBonos(bA)})`, valores: x.rA }], resumen: [`${nA}: ${partesBando(x.rA, bA, bD, x.ventA, x.extraA, false, x.jamA).join(' · ')} → total ${x.tA}.`] });
     const res = [`${nD}: ${partesBando(x.rB, bD, bA, x.ventB, x.extraB, false, x.jamB).join(' · ')} → total ${x.tB}.`];
     if (final) res.push(...final(x)); else if (x.tA !== x.tB) res.push(`Gana ${x.tA > x.tB ? nA : nD}, ${Math.max(x.tA, x.tB)} a ${Math.min(x.tA, x.tB)}.`); else res.push(`Empate a ${x.tA}: gana quien se defiende, ${nD}.`);
     if (ultimo) res.push(...cierre);
-    mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo, grupos: [{ etq: `${nD}: 2 dados, más sus bonos (${listaBonos(bD)}). ${nA} lleva ${x.tA}`, valores: x.rB }], resumen: res });
+    mostrarDados(e, { por: def, npc: esNPC(e, def), motivo: 'pelea', titulo, pelea: peleaId, grupos: [{ etq: `${nD}: 2 dados, más sus bonos (${listaBonos(bD)}). ${nA} lleva ${x.tA}`, valores: x.rB }], resumen: res });
   });
 }
 
@@ -947,7 +947,11 @@ export function luchaLibre(data, e, a, b, titulo = 'Pelea') {
   const pA = perfil(data, e, a), pB = perfil(data, e, b);
   const bA = bonos(data, e, a, pA, 'atk', null, { conDestreza: true }), bB = bonos(data, e, b, pB, 'def', null, { conDestreza: true });
   const r = luchaD(data, e, a, b, bA, bB);   // empate: gana el segundo, que se defiende
-  mostrarPelea(data, e, { atk: a, def: b, bA, bD: bB, rondas: [r], inicio: [titulo], titulo });
+  // Jorge (30 nov): «en la carta torneo del califa no hubo animación». Esta línea le dice a la capa 3D quién pelea con quién
+  // (vista3d.js, peleaLibre) y sus dados llevan el mismo número: con varias parejas, cada una se anima con sus dados.
+  const id = ++e.seq;
+  log(e, `${nombre(e, a)} y ${nombre(e, b)} pelean: ${titulo}.`, { pid: a, peleaId: id, peleaLibre: b });
+  mostrarPelea(data, e, { atk: a, def: b, bA, bD: bB, rondas: [r], inicio: [titulo], titulo, peleaId: id });
   return r.ganaA ? a : b;
 }
 

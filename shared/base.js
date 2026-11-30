@@ -150,14 +150,14 @@ export function robar(e, mazo) {
 
 // ---------------------------------------------------------------- dados sobre la mesa (cola)
 // Los resultados se calculan y APLICAN al instante en el servidor; los dados son la vista pública del resultado (modal sincronizado).
-export function mostrarDados(e, { por, motivo = 'libre', grupos, resumen = [], npc = false, titulo = null, boton = null, alerta = false, sinRegistro = 0 }) {
+export function mostrarDados(e, { por, motivo = 'libre', grupos, resumen = [], npc = false, titulo = null, boton = null, alerta = false, sinRegistro = 0, pelea = null }) {
   const valores = grupos.flatMap((g) => g.valores);
   // Los dados de un jugador con cliente web nunca se lanzan solos: espera a que pulse «Lanzar dados» (el de ingreso ya lo pulsó).
   // Nadie los lanza por él: a los 60 segundos el banco puede sacarlo. (Bots y pruebas, sin cliente web, siguen como antes.)
   // Al sacado de la partida nadie lo espera (Jorge, 28 de noviembre): sus dados, si quedara alguno, salen ya destapados.
   const lanzar = !npc && motivo !== 'ingreso' && !!e.jugadores?.[por]?.extra?.clienteWeb && !e.jugadores[por].npc && !e.jugadores[por].sacado;
   // pelea: la pelea a la que pertenecen estos dados, para anularla si sale de la partida quien tenía que lanzarlos
-  const d = { id: ++e.seq, n: valores.length, valores, grupos, resumen, por, motivo, t0: e.ahora, npc, lanzado: !lanzar, contexto: e.ctxCarta || null, titulo, ...(boton ? { boton } : {}), ...(alerta ? { alerta: true } : {}), ...(e.pelea?.id ? { pelea: e.pelea.id } : {}) };
+  const d = { id: ++e.seq, n: valores.length, valores, grupos, resumen, por, motivo, t0: e.ahora, npc, lanzado: !lanzar, contexto: e.ctxCarta || null, titulo, ...(boton ? { boton } : {}), ...(alerta ? { alerta: true } : {}), ...((pelea ?? e.pelea?.id) ? { pelea: pelea ?? e.pelea.id } : {}) };   // pelea: también la de una lucha libre (torneo E5, H7), que no abre e.pelea
   // sinRegistro { desde, n }: líneas del resumen que ya están en el registro (el desenlace de un reto) y no se repiten
   const saltar = new Set(); if (sinRegistro) for (let i = sinRegistro.desde; i < sinRegistro.desde + sinRegistro.n; i++) saltar.add(i);
   resumen.forEach((r, i) => { if (r && !saltar.has(i)) log(e, r, { pid: por, deDados: true }); });   // deDados: ya se vio en la ventana de los dados

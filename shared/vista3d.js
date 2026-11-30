@@ -18,6 +18,8 @@ const TIPO_PELEA = { 'grita «¡Esto es un asalto!» contra': 'robo', 'ataca a m
 export function peleaDeLinea(e, l) {
   if (!l?.pid || !e.jugadores?.[l.pid]) return null;
   if (l.peleaNPC) return { n: l.n, tipo: 'npc', atk: 'npc:' + l.peleaNPC, def: l.pid, figura: l.peleaNPC, armaNPC: l.armaNPC || (l.peleaNPC === 'CO' ? 'jambiya' : ''), nombre: l.etq || '', ciudad: e.jugadores[l.pid].ciudad, desde: l.desde || null, esclavos: l.escDef ? { [l.pid]: l.escDef } : {} };   // peleaNPC (pelea.js)
+  // Lucha libre (torneo del Califa E5, duelo de entrenamiento H7): pelea.js luchaLibre escribe quién se defiende en peleaLibre.
+  if (l.peleaLibre) return e.jugadores[l.peleaLibre] ? { n: l.n, tipo: 'libre', atk: l.pid, def: l.peleaLibre, id: l.peleaId, esclavos: {} } : null;
   const m = RE_PELEA.exec(l.texto || ''); if (!m) return null;
   const def = Object.values(e.jugadores).find((x) => x.id !== l.pid && x.nombre === m[3]); if (!def) return null;
   return { n: l.n, tipo: TIPO_PELEA[m[2]], atk: l.pid, def: def.id, ...(l.peleaId ? { id: l.peleaId } : {}), esclavos: { ...(l.escAtk ? { [l.pid]: l.escAtk } : {}), ...(l.escDef ? { [def.id]: l.escDef } : {}) } };
@@ -36,10 +38,11 @@ export function vista3d(data, e) {
   const jugadores = {};
   const viajes = {}, lauds = {}, callados = {}, asesinados = {};
   let pelea = null;
+  const porId = {};   // peleas por su número: con dos parejas en el torneo del Califa, se anima la de los dados que van
   for (const l of e.log || []) {
     if (!l.pid) continue;
     const medio = medioDeViaje(l.texto); if (medio) viajes[l.pid] = { n: l.n, medio };
-    pelea = peleaDeLinea(e, l) || pelea;
+    const pl = peleaDeLinea(e, l); if (pl) { pelea = pl; if (pl.id) porId[pl.id] = pl; }
     const laud = laudDeLinea(l); if (laud) lauds[l.pid] = laud; else if (RE_CALLARON.test(l.texto || '')) callados[l.pid] = l.n;
     if (RE_ASESINADO.test(l.texto || '')) asesinados[l.pid] = l.n;
   }
@@ -67,6 +70,8 @@ export function vista3d(data, e) {
       laud: lauds[id] ? { ...lauds[id], callado: (callados[id] || 0) > lauds[id].n } : null };
   }
   // viva: la pelea sigue abierta (falta que el retado decida, o faltan dados). La animación empieza con los primeros dados de la pelea.
+  const idDados = e.dados?.pelea || (e.colaDados || []).find((d) => d?.pelea)?.pelea;
+  if (idDados && porId[idDados]) pelea = porId[idDados];
   if (pelea) pelea.viva = !!e.pelea && e.pelea.atk === pelea.atk && e.pelea.def === pelea.def;
   // Pelea contra un NPC con monito (el esposo de Zein): activa mientras queden sus dados en la mesa; mientras tanto su monito está en el tablero.
   // Jorge (30 nov, Rebelión de los Zanj): el monito sale cuando llegan a la mesa los dados de SU pelea, no antes. Si antes va otro

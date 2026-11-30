@@ -118,7 +118,7 @@ export default function Dados({ s }) {
       const P = s.e3d?.pelea;
       const flecha = d.boton === 'Disparar flecha' && dadosDePelea(d, P) ? { de: d.por, a: d.por === P.atk ? P.def : P.atk, acierta: /^¡Le da!/.test(d.resumen?.[0] || '') } : null;
       // El choque de armas va después de la última tirada de la pelea (Jorge, 23 de noviembre), y solo entonces sale el conteo.
-      const choque = !flecha && P && !P.viva && !s.enCola && ['pelea', 'categoria'].includes(d.motivo) && dadosDePelea(d, P);
+      const choque = !flecha && P && !P.viva && (d.pelea ? !s.enColaPelea : !s.enCola) && ['pelea', 'categoria'].includes(d.motivo) && dadosDePelea(d, P);
       const reloj = setTimeout(() => { if (vivo) setEn3d(false); }, total + (flecha || choque || asesinos ? 16000 : 9000));   // por si la animación no avisara
       enCola(async (e) => { if (!vivo) { if (asesinos) soltarAsesinos(asesinos); return; } await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
         if (flecha) await Promise.resolve(e.dispararFlecha(flecha.de, flecha.a, { acierta: flecha.acierta })).catch(() => {});

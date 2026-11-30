@@ -160,12 +160,13 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
     if (!lista) return;
     if (!dados && (!P || !P.viva)) enCola((e) => e.deshacerPelea?.());          // por si quedaron formados (no hace nada si ya pelearon)
     if (!P || P.n <= peleaHecha.current) return;
+    if (hayCola) return;   // carta → cerrarla → animación (Jorge, 30 nov, Torneo del Califa): con una carta en fila no se forman
     if (!dadoPelea) { if (!P.viva && !dados) peleaHecha.current = P.n; return; }                  // terminó sin pelear
     if (!dadosDePelea(dados, P)) return;                                         // dados de otra pelea (BUG5): no se anima esta
     peleaHecha.current = P.n;
     const arma = (id) => armaDePelea(e3d, P, id), esclavo = (id) => P.esclavos?.[id] || '';      // si pelea su esclavo, en la animación pelea él y no su amo (30 nov)
     enCola(async (e) => { await quietos(P.atk, P.def); return e.formarPelea(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) }); });
-  }, [lista, P?.n, P?.viva, dadoPelea, dados?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lista, P?.n, P?.viva, dadoPelea, dados?.id, hayCola]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lista) escenaActual()?.ponerFichaPropia?.(miId); }, [lista, miId]);   // solo tu monito gira
 
   // --- Ifrit: el genio sale de la lámpara junto al jugador; su carta se presenta cuando ya está fuera, y al elegir se esconde

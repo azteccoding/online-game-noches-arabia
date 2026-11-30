@@ -56,7 +56,7 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   assert.equal(v.e3d.jugadores[nur].arma, 'cimitarra', 'Nureddín empieza con cimitarra');
   assert.equal(v.e3d.jugadores[jamil].arma, '', 'Jamil empieza sin armas');
   assert.equal(v.e3d.jugadores[jamil].transporte, null);
-  assert.equal(v.e3d.pelea, null);
+  assert.ok(!v.e3d.pelea || (v.e3d.pelea.tipo === 'libre' && !v.e3d.pelea.viva), 'sin pelea abierta (con esta semilla sale el Torneo del Califa en la primera ronda: ya peleado)');
   assert.deepEqual(vista(data, e, nur).e3d, v.e3d, 'todos ven lo mismo: son datos públicos');
 
   // Animales: se ve el que lleva; la alfombra va guardada (no cuenta como animal a la vista).
@@ -233,3 +233,28 @@ console.log('vista3d OK');
   assert.ok(visto, 'en 40 partidas los Asesinos matan al menos una vez');
 }
 console.log('vista3d: Asesinos OK');
+
+// Torneo del Califa (E5, Jorge, 30 nov: «no hubo animación»): cada pareja en Bagdad pelea con su animación. La vista 3D da la
+// pareja de los dados que van; con dos parejas, primero una y luego la otra.
+{
+  const { aplicarEvento } = await import('../shared/eventos.js');
+  const { e, asentar } = partida(['1', '2', '3']); asentar();   // con Yafar NPC, cuatro en la mesa
+  const ids = e.orden.slice(); assert.equal(ids.length, 4);
+  e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+  for (const id of ids) Object.assign(e.jugadores[id], { ciudad: 'Bagdad', transito: null, perdido: false });
+  aplicarEvento(data, e, 'E5');
+  const todos = [e.dados, ...(e.colaDados || [])].filter(Boolean);
+  const idsPelea = [...new Set(todos.map((d) => d.pelea))];
+  assert.equal(idsPelea.length, 2, 'dos parejas, dos peleas');
+  assert.ok(todos.every((d) => d.motivo === 'pelea' && d.pelea), 'todos sus dados son de pelea y dicen de cuál');
+  const P1 = vista3d(data, e).pelea;
+  assert.equal(P1.id, idsPelea[0]); assert.ok([P1.atk, P1.def].includes(e.dados.por), 'primero se anima la pareja de los primeros dados');
+  assert.equal(P1.viva, false);
+  assert.equal(vista(data, e, ids[0]).enColaPelea, true, 'a la primera pareja le quedan dados: el choque espera');
+  while (e.colaDados.length && e.colaDados[0].pelea === idsPelea[0]) e.dados = e.colaDados.shift();
+  assert.equal(vista(data, e, ids[0]).enColaPelea, false, 'último dado de la primera pareja: ahí chocan');
+  e.dados = e.colaDados.shift();
+  const P2 = vista3d(data, e).pelea;
+  assert.equal(P2.id, idsPelea[1]); assert.ok(P2.n > P1.n, 'la segunda pareja se anima después'); assert.notEqual(P2.atk, P1.atk);
+}
+console.log('vista3d: Torneo del Califa OK');
