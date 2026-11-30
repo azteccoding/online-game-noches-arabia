@@ -73,7 +73,7 @@ export default function PanelAcciones({ s, abrir, panel }) {
       {ccPendiente && <div className="acc-responde"><button className="btn responde" onClick={() => abrir('carta:' + cc.nro)} title={`Falta responder «${cc.titulo}»`}>¡Responde! <small>{cc.titulo}</small></button></div>}
       <div className="acc-botones">
         {/* Jorge (19 de noviembre): con 1,001 noches y tras «Seguir jugando», terminas la partida cuando quieras (también fuera de tu turno) */}
-        {s.puedoGanarYa && <button className="btn grande" title="Tienes 1,001 noches: termina la partida ahora y gana" onClick={() => enviar(ACCIONES.ganarYa())}>Ganar ya</button>}
+        {s.puedoGanarYa && <button className="btn grande" title={s.victoriaYafar?.pid === s.yo ? 'Derrotaste a Yafar: termina la partida ahora y gana' : 'Tienes 1,001 noches: termina la partida ahora y gana'} onClick={() => enviar(ACCIONES.ganarYa())}>Ganar ya</button>}
         {miTurno && t.fase === 'ingreso' && <button className="btn grande" disabled={ocupado} onClick={() => enviar(ACCIONES.tirarDados())}>Tirar dado de ingreso</button>}
         {miTurno && t.fase !== 'ingreso' && (
           <>

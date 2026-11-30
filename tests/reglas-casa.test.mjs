@@ -1589,7 +1589,12 @@ for (let k = 0; k < 6; k++) {
   A.noches = 1001; g.act(b, { t: 'chat', para: a, tipo: 'ire', ciudad: 'Damasco' });   // cualquier acción revisa las metas
   assert.ok(e.pend && e.pend.tipo === 'meta' && e.pend.para.includes(a), 'le pregunta a quien llegó');
   assert.ok(g.act(a, { t: 'decidir', id: e.pend.id, opcion: 'ganar' }).ok);
-  assert.equal(e.fase, 'fin'); assert.deepEqual(e.ganadores, [a], 'gana en ese momento, sin esperar la ronda');
+  // Jorge (30 nov): con varios jugadores, «Ganar ya» espera a que se cierre la ronda (por si otro llega a las 1,001)
+  assert.equal(e.fase, 'juego', 'con otros jugadores, la partida sigue hasta cerrar la ronda'); assert.ok(e.ganaYa?.[a]);
+  { const { avanzar } = await import('../shared/engine.js'); const r0 = e.ronda;
+    e.jugadores[b].noches = 1001;   // el otro también llega en esta ronda
+    for (let k = 0; k < 10 && e.fase === 'juego' && e.ronda === r0; k++) { e.dados = null; e.colaDados = []; if (e.pend?.tipo === 'meta') g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: 'ganar' }); e.pend = null; e.colaPend = []; if (e.turno) e.turno.fin = true; avanzar(data, e); }
+    assert.equal(e.fase, 'fin', 'al cerrar la ronda termina'); assert.deepEqual([...e.ganadores].sort(), [a, b].sort(), 'ganan los dos'); }
   const h = partida(['4', '7']); assert.ok(h.iniciar().ok);
   const f = h.e, [c, d] = h.ids; f.dados = null; f.colaDados = []; f.pend = null; f.colaPend = [];
   turnoDe(f, d, 'Bagdad'); f.turno.fase = 'acciones'; f.jugadores[c].noches = 1001; h.act(d, { t: 'chat', para: c, tipo: 'ire', ciudad: 'Damasco' });
@@ -3770,6 +3775,8 @@ console.log('reglas de la casa OK');
     assert.ok(!g.act(b, { t: 'ganarYa' }).ok, 'solo quien tiene 1,001 y eligió seguir');
     e.dados = null; e.colaDados = [];
     { const r = g.act(a, { t: 'ganarYa' }); assert.ok(r.ok, r.error); }
+    assert.equal(e.fase, 'juego', 'Jorge (30 nov): con otros jugadores, espera a cerrar la ronda'); assert.ok(!vistaDe(e, a).puedoGanarYa, 'ya no sale el botón');
+    cerrarRonda(e, () => { if (e.jugadores.npc) e.jugadores.npc.noches = 0; });
     assert.equal(e.fase, 'fin'); assert.deepEqual(e.ganadores, [a]);
     assert.ok(!puedeVolver(e) && !vistaDe(e, a).puedeVolver && !vistaDe(e, e.host).puedeVolver, 'con otros vivos no hay «Volver a la partida»');
     assert.ok(!g.act(a, { t: 'volverPartida' }).ok);
@@ -3782,7 +3789,7 @@ console.log('reglas de la casa OK');
     A.noches = 960; g.act(b, { t: 'chat', para: a, tipo: 'ire', ciudad: 'Damasco' });
     assert.ok(!vistaDe(e, a).puedoGanarYa, 'pierde el botón'); assert.ok(!g.act(a, { t: 'ganarYa' }).ok);
     assert.ok(e.log.some((l) => /baja de las 1,001 noches: ya no puede ganar ya\./.test(l.texto)));
-    llega(g, e, a, b); assert.ok(g.act(a, { t: 'decidir', id: e.pend.id, opcion: 'ganar' }).ok); assert.equal(e.fase, 'fin', 'al volver a llegar se le pregunta otra vez');
+    llega(g, e, a, b); assert.ok(g.act(a, { t: 'decidir', id: e.pend.id, opcion: 'ganar' }).ok); assert.ok(e.ganaYa?.[a], 'al volver a llegar se le pregunta otra vez (y gana al cerrar la ronda)');
   }
   // si Yafar NPC llega a las 1,001 al cerrar la ronda y el que siguió las tiene: empate a favor de los jugadores
   {
@@ -6574,4 +6581,16 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(!e.turno.principal, 'no gasta la acción principal');
   assert.ok(!g.act(a, { t: 'esclavo', sub: 'alquilar', uid: b }).ok, 'una vez por turno a cada jugador');
   console.log('alquilar una esclava abisinia OK');
+}
+
+// Jorge (30 nov): en solitario, al derrotar a Yafar NPC puedes «Continuar» o «Ganar ya» (se abre la tabla y termina el juego).
+{
+  const g = partida(['4']); assert.ok(g.iniciar().ok);
+  const e = g.e, [a] = g.ids;
+  e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+  e.victoriaYafar = { pid: a, ronda: e.ronda };
+  assert.ok(vistaDe(e, a).puedoGanarYa, 'tiene «Ganar ya» aunque no tenga 1,001 noches');
+  assert.ok(g.act(a, { t: 'ganarYa' }).ok); assert.equal(e.fase, 'fin'); assert.deepEqual(e.ganadores, [a]);
+  assert.ok(e.log.some((l) => /derrotó a Yafar/.test(l.texto)));
+  console.log('solitario: ganar ya tras derrotar a Yafar OK');
 }

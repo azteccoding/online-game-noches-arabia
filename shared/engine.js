@@ -424,7 +424,9 @@ function cierreRonda(data, e) {
   for (const id of activos(e)) { const j = e.jugadores[id]; if (j.buscado > 0) j.buscado--; if (j.extra.bajoTecho && j.extra.techoRonda !== e.ronda) j.extra.bajoTecho = false; }
   topeNoches(e, data.config.meta);
   // Jorge (19 de noviembre): tras «Volver a la partida» (e.trasFin) ya hay ganador: nadie más gana ni pierde por las 1,001 noches.
-  const ganan = e.trasFin ? [] : activos(e).filter((id) => e.jugadores[id].noches >= data.config.meta);         // R 2.3, 2.4, 20.6 (regla de la casa: solo cuentan las noches)
+  // Jorge (30 nov): con varios jugadores, quien elige «Ganar ya» gana al cerrar la ronda, junto con los que lleguen a las 1,001 en ella.
+  const ya = e.trasFin ? [] : activos(e).filter((id) => e.ganaYa?.[id]);
+  const ganan = e.trasFin ? [] : [...new Set([...activos(e).filter((id) => e.jugadores[id].noches >= data.config.meta), ...ya])];         // R 2.3, 2.4, 20.6 (regla de la casa: solo cuentan las noches)
   // Jorge (19 de noviembre): quien eligió «Seguir jugando» no gana solo al cerrar la ronda (gana con su botón «Ganar ya»); pero si
   // Yafar NPC llega a las 1,001 y ese jugador las tiene, empate a favor de los jugadores (R 2.4): gana él.
   const sigue = (id) => !!e.sigueMil?.[id];
@@ -645,7 +647,9 @@ function ultimoEnPie(e) {
   // Excepción (solitario): si el único humano derrota a Yafar NPC, gana, pero puede seguir jugando hasta las 1,001 noches.
   const humanos = Object.values(e.jugadores).filter((x) => x.pj && !x.npc).length;
   if (!j.npc && humanos === 1 && e.jugadores.npc?.eliminado) {
-    if (!e.victoriaYafar) { e.victoriaYafar = { pid: j.id, ronda: e.ronda }; log(e, `¡${j.nombre} gana: derrotó a Yafar! Puede seguir jugando hasta las 1,001 noches.`, { pid: j.id, aviso: true }); }
+    if (!e.victoriaYafar) {
+      e.victoriaYafar = { pid: j.id, ronda: e.ronda }; log(e, `¡${j.nombre} gana: derrotó a Yafar! Puede seguir jugando hasta las 1,001 noches.`, { pid: j.id, aviso: true });
+    }
     return false;
   }
   e.finTurno = !j.npc && e.turno ? { turno: e.turno, paso: e.paso ?? null } : null;   // para «Volver a la partida»
@@ -727,10 +731,21 @@ function llegarAMil(data, e) {
       opciones: [{ id: 'ganar', texto: 'Ganar ya' }, { id: 'seguir', texto: 'Seguir jugando' }], porDefecto: 'ganar', limiteMs: 60000, cont: { fn: 'meta.decision', args: {} } });
   }
 }
-function ganarYa(e, j) {
+// Jorge (30 nov): «en juego de varios jugadores humanos hay que esperar a terminar la ronda a ver si otro llega a las 1,001; con uno que
+// elija ganar ya se acaba el juego». Con otros jugadores con vida, «Ganar ya» deja la partida terminando al cerrar la ronda.
+function ganarYa(e, j, texto = null) {
+  const otros = Object.values(e.jugadores).some((x) => x.pj && !x.npc && x.id !== j.id && !x.eliminado && !x.sacado);
+  if (otros) {
+    (e.ganaYa ||= {})[j.id] = true; if (e.sigueMil) delete e.sigueMil[j.id];
+    log(e, `${j.nombre} elige ganar ya: la partida termina al cerrar esta ronda; también ganan quienes lleguen a las 1,001 noches antes.`, { pid: j.id, aviso: true });
+    return;
+  }
+  ganarYaAhora(e, j, texto);
+}
+function ganarYaAhora(e, j, texto = null) {
   e.finTurno = e.turno ? { turno: e.turno, paso: e.paso ?? null, dados: e.dados, colaDados: e.colaDados || [], colaPend: e.colaPend || [] } : null;   // para «Volver a la partida»
   e.fase = 'fin'; e.ganadores = [j.id]; e.turno = null; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = []; e.pelea = null;
-  log(e, `${j.nombre} gana la partida con 1,001 noches.`, { pid: j.id, aviso: true });
+  log(e, texto || `${j.nombre} gana la partida con 1,001 noches.`, { pid: j.id, aviso: true });
 }
 registrar('meta.decision', (data, e, args, resp) => {
   const j = e.jugadores[resp.pid];
@@ -738,11 +753,11 @@ registrar('meta.decision', (data, e, args, resp) => {
   if (resp.opcion === 'seguir') { (e.sigueMil ||= {})[j.id] = true; log(e, `${j.nombre} decide seguir jugando con sus 1,001 noches: puede ganar cuando quiera.`, { pid: j.id }); return; }
   ganarYa(e, j);
 });
-export const puedeGanarYa = (data, e, pid) => { const j = e.jugadores[pid]; return e.fase === 'juego' && !e.trasFin && !!e.sigueMil?.[pid] && !!j && !j.eliminado && j.noches >= data.config.meta; };
+export const puedeGanarYa = (data, e, pid) => { const j = e.jugadores[pid]; return e.fase === 'juego' && !e.trasFin && !!j && !j.eliminado && !e.ganaYa?.[pid] && ((!!e.sigueMil?.[pid] && j.noches >= data.config.meta) || e.victoriaYafar?.pid === pid); };   // o, en solitario, derrotó a Yafar NPC (Jorge, 30 nov: «continuar o ganar ya»)
 function accionGanarYa(data, e, pid) {
-  if (!puedeGanarYa(data, e, pid)) return err('Necesitas tener 1,001 noches (y haber elegido seguir jugando) para ganar ya.');
+  if (!puedeGanarYa(data, e, pid)) return err('Necesitas tener 1,001 noches o haber derrotado a Yafar (y haber elegido seguir jugando) para ganar ya.');
   if (e.dados || (e.colaDados || []).length) return err('Primero cierra los dados en pantalla.');
-  ganarYa(e, e.jugadores[pid]); return ok();
+  ganarYa(e, e.jugadores[pid], e.victoriaYafar?.pid === pid && e.jugadores[pid].noches < data.config.meta ? `${e.jugadores[pid].nombre} gana la partida: derrotó a Yafar.` : null); return ok();
 }
 // Jorge (19 de noviembre): «Volver a la partida» solo cuando el ganador ya no tiene a nadie vivo (ni jugadores ni Yafar NPC): ganó por
 // último en pie o eligió «Ganar ya» estando solo. Sigue jugando por diversión (moverse, viajar, retos); sus noches no pasan de 1,001
