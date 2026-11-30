@@ -92,7 +92,7 @@ export const MSJ_SIN_FORJA = 'Aún no hay cimitarras: se venden cuando alguien f
 const stockVino = (e) => (e.stockVino ||= { ...VINO.stock });
 export const existenciaArma = (e, ref, ciudad) => (cimitarrasBloqueadas(e, ref) ? 0 : ref === 'vino' ? (stockVino(e)[ciudad] || 0) : ref === 'buza' ? (stockCalamos(e)[ciudad] || 0) : ARMAS_CIUDAD[ref] ? (stockArmas(e)[ref][ciudad] || 0) : CIUDAD_ORIGINAL[ref] && !CIUDAD_ORIGINAL[ref].includes(ciudad) ? 0 : Infinity);
 export const quitarArma = (e, ref, ciudad) => { if (ref === 'vino') { stockVino(e)[ciudad] = Math.max(0, (stockVino(e)[ciudad] || 0) - 1); return; } if (ARMAS_CIUDAD[ref]) stockArmas(e)[ref][ciudad] = Math.max(0, (stockArmas(e)[ref][ciudad] || 0) - 1); };
-function devolverArma(e, ref, ciudad) {   // Jorge (10 de noviembre): queda a la venta en la ciudad donde la vendiste, sea cual sea
+export function devolverArma(e, ref, ciudad) {   // Jorge (10 de noviembre): queda a la venta en la ciudad donde la vendiste, sea cual sea
   if (!ARMAS_CIUDAD[ref]) return null;
   const m = stockArmas(e); m[ref][ciudad] = (m[ref][ciudad] || 0) + 1; return ciudad;
 }
@@ -1232,4 +1232,13 @@ export function objetosRaros(data, ciudad) {
   if (ciudad === 'Bagdad') r.push({ nombre: 'Firmán del Califa', precio: null, soloAqui: true, n: 1 });
   if (ciudad === MONGOL.ciudad) r.push({ nombre: 'Caballo mongol (cuando llegan yeguas de la estepa)', precio: MONGOL.precio, soloAqui: true, n: 1, condicional: true });   // solo después de R50
   return r.sort((a, b) => a.n - b.n || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+// El alfanje del esclavo de pelea que se va o muere sin que nadie lo mate (Jorge, 30 de noviembre): queda a la venta en el mercado de
+// la ciudad donde desapareció o murió. Devuelve la ciudad (o null si el esclavo no llevaba alfanje).
+export function alfanjeEsclavoAlMercado(e, c, ciudad) {
+  if (!c?.extra?.alfanje || !ciudad) return null;
+  delete c.extra.alfanje; devolverArma(e, 'alfanje', ciudad);
+  log(e, `El alfanje del esclavo queda a la venta en el mercado de ${ciudad}.`);
+  return ciudad;
 }

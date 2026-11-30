@@ -62,17 +62,24 @@ function Atacar({ s, a }) {
   const mi = s.jugadores[s.yo];
   const nur = mi.pj === '1' && a.tipo === 'duelo' && ['El Cairo', 'Damasco', 'Aleppo'].includes(mi.ciudad);
   const [t, ayuda] = TIPO_ATAQUE[a.tipo];
+  // Jorge (30 de noviembre): con esclavo de pelea eliges quién pelea: tú, como siempre, o tu esclavo (a.modos dice por qué no se puede)
+  const modo = a.modos?.[obj];
+  const [quien, setQuien] = useState(a.modos?.[a.objetivos[0]]?.yo && !a.modos?.[a.objetivos[0]]?.esclavo ? 'esclavo' : 'yo');
+  const motivo = modo ? modo[quien] : null;
   return (
     <div className="accion-fila">
       <div className="accion-txt"><b>{t}…</b><small>{ayuda}</small>
         {nur && <small>Nureddín (honor): puedes pedir una indemnización si ganas.</small>}
         {a.tipo === 'duelo' && mi.herido && <small className="aviso-mal">Estás herido: si pierdes este duelo, mueres.</small>}
         {a.tipo === 'duelo' && obj && s.jugadores[obj]?.herido && <small className="aviso-bien">{s.jugadores[obj].nombre} está herido: si ganas tú, muere.</small>}
-        {a.bloqueado && <small className="error">{a.bloqueado}</small>}</div>
+        {a.bloqueado && <small className="error">{a.bloqueado}</small>}
+        {modo && quien === 'esclavo' && !motivo && <small>Pelea tu esclavo: si pierde, muere él (no tú ni quedas herido), pero pagas lo demás.</small>}
+        {motivo && <small className="error">{motivo}</small>}</div>
       <div className="accion-ctl">
         <Objetivo s={s} ids={a.objetivos} valor={obj} onChange={setObj} />
+        {modo && <select value={quien} onChange={(e) => setQuien(e.target.value)} aria-label="Quién pelea"><option value="yo">Pelear tú</option><option value="esclavo">Mandar a tu esclavo</option></select>}
         {nur && <><input type="number" min="0" value={din} onChange={(e) => setDin(e.target.value)} aria-label="Dinares que pides" title="Dinares que pides" style={{ width: 70 }} /><input type="number" min="0" value={noc} onChange={(e) => setNoc(e.target.value)} aria-label="Noches que pides" title="Noches que pides" style={{ width: 70 }} /></>}
-        <button className="btn mini" disabled={!!a.bloqueado || !!s.pend || !!s.dados} onClick={() => enviar(ACCIONES.atacar(a.tipo, obj, nur ? { pedirDinares: Number(din), pedirNoches: Number(noc) } : {}))}>{a.tipo === 'robo' ? 'Robar' : a.tipo === 'matar' ? 'Atacar' : 'Desafiar'}</button>
+        <button className="btn mini" disabled={!!a.bloqueado || !!motivo || !!s.pend || !!s.dados} onClick={() => enviar(ACCIONES.atacar(a.tipo, obj, { ...(nur ? { pedirDinares: Number(din), pedirNoches: Number(noc) } : {}), ...(modo && quien === 'esclavo' ? { esclavo: true } : {}) }))}>{a.tipo === 'robo' ? 'Robar' : a.tipo === 'matar' ? 'Atacar' : 'Desafiar'}</button>
       </div>
     </div>
   );

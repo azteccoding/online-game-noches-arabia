@@ -5851,7 +5851,12 @@ console.log('Sherezada: los dados antes que la muerte OK');
   const { perfilPelea } = await import('../shared/pelea.js');
   const PP = { ciudad: 'Damasco', conEsclavo: { [x]: true } };
   darItem(f, X, 'esclavoPelea'); assert.equal(perfilPelea(data, f, PP, x).cat, 'B', 'sin alfanje, el esclavo pelea como B');
-  darItem(f, X, 'alfanje'); assert.equal(perfilPelea(data, f, PP, x).cat, 'D', 'con alfanje, como D');
+  // Jorge (30 de noviembre): el alfanje de su amo no le sirve; se lo tiene que dar («Dárselo al esclavo») y ya no regresa
+  darItem(f, X, 'alfanje'); assert.equal(perfilPelea(data, f, PP, x).cat, 'B', 'con el alfanje en la mano del amo, sigue como B');
+  { const c = X.mano.find((q) => q.ref === 'alfanje'), n0 = BASE.nCarga(X); assert.ok(P.act(x, { t: 'alfanjeEsclavo', uid: c.uid }).ok);
+    assert.ok(!X.mano.some((q) => q.ref === 'alfanje'), 'la carta del alfanje ya no le sale'); assert.equal(BASE.nCarga(X), n0 - 1, 'ya no le pesa');
+    assert.match(P.act(x, { t: 'alfanjeEsclavo', uid: c.uid }).error || '', /No tienes ese alfanje/, 'nunca regresa a él'); }
+  assert.equal(perfilPelea(data, f, PP, x).cat, 'D', 'con su alfanje, como D');
   darItem(f, X, 'esclavoPelea'); darItem(f, X, 'cimitarra'); X.destreza = true;
   const bc = bonosCombate(data, f, x, 'atk', 'Damasco', {}, PP);
   assert.deepEqual(bc.partes, ['alfanje +2 (el esclavo trae destreza en alfanje)'], 'pelea uno solo, con su alfanje y su destreza: ' + bc.partes.join(' | '));
@@ -6221,6 +6226,81 @@ console.log('Sherezada: los dados antes que la muerte OK');
   }
   assert.ok(vistos.pelea && vistos.carga && vistos.queda, 'salen los dos tipos y alguna vez se queda con él');
   console.log('Rebelión de los Zanj: esclavo fugitivo OK');
+}
+
+// Esclavo de pelea con su propio alfanje y elegir quién pelea (Jorge, 30 de noviembre)
+{
+  const { aplicarHistorico, ZANJ_FUGITIVO } = await import('../shared/eventos.js');
+  const limpia = (J) => { J.mano = J.mano.filter((x) => !['alfanje', 'cimitarra', 'jambiya', 'arco', 'OB04', 'OB01', 'OB03', 'OB23', 'OB25', 'K1', 'dadosPersia', 'dadosCairo', 'dadoIbnArabi', 'esclavoPelea', 'esclavoCarga'].includes(x.ref)); J.herido = false; J.malHerido = false; };
+  // 1) el de los Zanj trae su alfanje
+  let zanj = false;
+  for (let k = 1; k < 200 && !zanj; k++) {
+    const g = partida(['4', '7', '5']); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b, c] = g.ids, B = e.jugadores[b];
+    e.jugadores[a].ciudad = 'Bagdad'; e.jugadores[c].ciudad = 'Basra'; B.ciudad = 'Damasco'; limpia(B); darItem(e, B, 'cimitarra'); B.destreza = true; e.semilla = k * 41;
+    e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+    aplicarHistorico(data, e, 'H1');
+    const E = B.mano.find((x) => x.ref === 'esclavoPelea');
+    if (E) { zanj = true; assert.ok(E.extra?.alfanje, 'el esclavo de pelea de los Zanj trae su alfanje'); assert.ok(e.log.some((l) => /con su alfanje/.test(l.texto))); }
+  }
+  assert.ok(zanj, 'alguna vez se queda con el esclavo de pelea');
+  // 2) elegir: pelear tú o mandar a tu esclavo; sin alfanje propio no puede robar ni atacar a muerte
+  const g = partida(['4', '7', '5']); assert.ok(g.iniciar().ok);
+  const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+  for (const J of [A, B]) { J.ciudad = 'Damasco'; limpia(J); }
+  e.ronda = 5; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+  darItem(e, A, 'cimitarra'); A.destreza = true; darItem(e, A, 'esclavoPelea');
+  let fila = vistaDe(e, a).acciones.find((x) => x.k === 'atacar' && x.tipo === 'matar');
+  assert.ok(fila && fila.modos?.[b], 'con esclavo de pelea, la acción trae las dos formas');
+  assert.equal(fila.modos[b].yo, null, 'tú puedes');
+  assert.match(fila.modos[b].esclavo || '', /necesita su alfanje/, 'tu esclavo sin alfanje no puede atacar a muerte');
+  assert.match(g.act(a, { t: 'atacar', tipo: 'matar', objetivo: b, esclavo: true }).error || '', /Dárselo al esclavo/);
+  // le da un alfanje (comprado o que ya tenía)
+  darItem(e, A, 'alfanje');
+  const man = (id) => vistaDe(e, id).mano;
+  assert.ok(man(a).find((c) => c.ref === 'alfanje').paraEsclavo, 'en la carta del alfanje sale «Dárselo al esclavo»');
+  assert.ok(g.act(a, { t: 'alfanjeEsclavo', uid: A.mano.find((c) => c.ref === 'alfanje').uid }).ok);
+  assert.ok(man(a).find((c) => c.ref === 'esclavoPelea').conAlfanje, 'su carta dice que lleva su alfanje');
+  fila = vistaDe(e, a).acciones.find((x) => x.k === 'atacar' && x.tipo === 'matar');
+  assert.equal(fila.modos[b].esclavo, null, 'con su alfanje ya puede');
+  // pelea él mismo: no pelea el esclavo
+  { const r = g.act(a, { t: 'atacar', tipo: 'matar', objetivo: b }); assert.ok(r.ok, r.error); }
+  while (e.pend) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: (e.pend.opciones.find((o) => o.id === 'luchar') || e.pend.opciones[0]).id });
+  { const txt = [e.dados, ...e.colaDados].filter(Boolean).flatMap((d) => [...d.grupos.map((x) => x.etq), ...d.resumen]).join(' '); assert.doesNotMatch(txt, /pelea su esclavo/, 'si eliges pelear tú, peleas tú'); }
+  assert.ok(!vista3d(data, e).pelea.esclavos[a], 'y en la animación pelea él');
+  // 3) lo manda: pelea el esclavo con su alfanje y su destreza; si lo matan, su alfanje se lo lleva quien lo mató
+  let visto = { muere: 0 };
+  for (let k = 1; k <= 80 && !visto.muere; k++) {
+    const h = partida(['4', '7', '5'], {}, k); assert.ok(h.iniciar().ok);
+    const f = h.e, [x, y] = h.ids, X = f.jugadores[x], Y = f.jugadores[y];
+    for (const J of [X, Y]) { J.ciudad = 'Damasco'; limpia(J); }
+    f.ronda = 5; f.mods = {}; turnoDe(f, x, 'Damasco'); f.turno.fase = 'acciones';
+    darItem(f, X, 'esclavoPelea', { alfanje: { dado: true } }); darItem(f, Y, 'cimitarra'); Y.destreza = true;
+    { const r = h.act(x, { t: 'atacar', tipo: 'matar', objetivo: y, esclavo: true }); assert.ok(r.ok, r.error); }
+    assert.equal(vista3d(data, f).pelea.esclavos[x], 'alfanje', 'en la animación pelea el esclavo, con su alfanje');
+    while (f.pend) h.act(f.pend.para[0], { t: 'decidir', id: f.pend.id, opcion: (f.pend.opciones.find((o) => o.id === 'luchar') || f.pend.opciones[0]).id });
+    const txt = [f.dados, ...f.colaDados].filter(Boolean).flatMap((d) => [...d.grupos.map((q) => q.etq), ...d.resumen]).join(' ');
+    assert.match(txt, /pelea su esclavo/); assert.match(txt, /alfanje \+2/, 'el alfanje del esclavo cuenta');
+    assert.equal(vista3d(data, f).pelea.esclavos[x], 'alfanje', 'aunque muera, la animación sabe que peleó él');
+    if (!X.mano.some((q) => q.ref === 'esclavoPelea')) {
+      visto.muere++;
+      assert.ok(!X.eliminado && !X.herido, 'el amo sigue vivo');
+      assert.ok(Y.mano.some((q) => q.ref === 'alfanje'), 'quien mató al esclavo se queda con su alfanje');
+    }
+  }
+  assert.ok(visto.muere, 'alguna vez muere el esclavo');
+  // 4) si se va sin que nadie lo mate (sin paga), su alfanje queda a la venta en esa ciudad
+  {
+    const h = partida(['4', '7']); assert.ok(h.iniciar().ok);
+    const f = h.e, [x] = h.ids, X = f.jugadores[x]; X.ciudad = 'Aleppo'; limpia(X); X.dinares = 0;
+    darItem(f, X, 'esclavoPelea', { alfanje: { dado: true } });
+    const { existenciaArma } = await import('../shared/objetos.js');
+    const n0 = existenciaArma(f, 'alfanje', 'Aleppo');
+    (await import('../shared/esclavos.js')).inicioTurno(data, f, x);
+    assert.ok(!X.mano.some((q) => q.ref === 'esclavoPelea'), 'se va sin paga');
+    assert.equal(existenciaArma(f, 'alfanje', 'Aleppo'), n0 + 1, 'su alfanje queda a la venta en Aleppo');
+  }
+  console.log('esclavo con su alfanje y elegir quién pelea OK');
 }
 
 // Peleas nuevas (Jorge, 28 de noviembre): mal herido dos turnos, Bagdad sin ataque a muerte, robo en Bagdad Buscado, robo y herido previo

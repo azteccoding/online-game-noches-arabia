@@ -5,7 +5,8 @@ import { protegidaPorPoetas, MSJ_POETAS } from './eventosJugador.js';
 import {
   ok, err, dado, dados, suma, par, log, nombre, pedir, registrar, CONT, mostrarDados, eliminar, ciudadDe, pjDe, objDe, enCiudad,
   tieneItem, tieneObj, tieneEsp, quitarPrimero, devolverObjeto, recortarMano, activos, darObjeto, devolverPrincipal,
-marcarBuscado, PAPELES_ITEM, PAPELES_OBJ, destrezaCon, publicarCarta, info, jambiyaEscondida, jambiyaALaMano, NO_VUELVE, huidaCuentaViaje, nEsclavos, alertaRoja, ITEMS, darItem } from './base.js';
+marcarBuscado, PAPELES_ITEM, PAPELES_OBJ, destrezaCon, publicarCarta, info, jambiyaEscondida, jambiyaALaMano, NO_VUELVE, huidaCuentaViaje, nEsclavos, alertaRoja, ITEMS, darItem, esclavoQuePelea, esclavoConAlfanje, quitarCarta } from './base.js';
+import { alfanjeEsclavoAlMercado } from './objetos.js';
 
 const ARMAS = ['arco', 'alfanje', 'cimitarra', 'jambiya'];
 // Jorge (19 de noviembre): el arco no cuenta como arma para los ataques (robo, ataque a muerte, duelo) ni para «llevar armas»;
@@ -90,7 +91,7 @@ const jambiyaAparte = (data, e, j, ciudad, principal) => !!principal && principa
 // Pelea uno solo (los demás ya no suman) y muere siempre que pierde; tú no mueres ni quedas herido, pero pagas lo demás.
 export function esclavosPelea(j, armas) {
   const n = nEsclavos(j, 'esclavoPelea');
-  return { armados: n > 0 ? 1 : 0, pelea: n > 0, alfanje: n > 0 && armas.includes('alfanje'), bono: 0, texto: '' };
+  return { armados: n > 0 ? 1 : 0, pelea: n > 0, alfanje: !!esclavoConAlfanje(j), bono: 0, texto: '' };
 }
 
 // Objetos de tipo Arma del mazo. Jorge (27 de noviembre, decisión D04: «no hay límite excepto en duelos»): en los duelos, máximo 1 por
@@ -213,6 +214,16 @@ export function validarAtaque(data, e, pid, a, { npc = false } = {}) {
   // Jorge (19 de noviembre): en Bagdad, sin Firmán, solo se reta a duelo; robar y atacar a muerte, solo con el Firmán del Califa.
   if (a.tipo !== 'duelo' && j.ciudad === 'Bagdad' && !libre && !tieneEsp(j, 'F1')) return err('En Bagdad, sin Firmán del Califa, solo puedes retar a duelo: robar y atacar a muerte, no.');
   const pa = perfil(data, e, pid);
+  if (a.esclavo) {   // Jorge (30 de noviembre): mandas a pelear a tu esclavo; trae destreza en alfanje, pero el alfanje solo si se lo diste
+    if (!nEsclavos(j, 'esclavoPelea')) return err('No tienes esclavo de pelea.');
+    if (a.tipo === 'robo' && j.pj === '1') return err('Nureddín no puede robar.');
+    if (a.tipo === 'robo' && data.config.sinRobarPrimerasRondas && e.ronda <= data.config.primerosTurnosSinMatar && !libre) return err('Nadie puede robar en las 2 primeras rondas.');
+    if (a.tipo === 'matar' && e.ronda <= data.config.primerosTurnosSinMatar && !libre) return err('Nadie puede matar en las 2 primeras rondas.');
+    if (a.tipo === 'matar' && j.ciudad === 'Bagdad') return err('En Bagdad no se puede atacar a muerte, ni con el Firmán del Califa.');
+    if (a.tipo !== 'duelo' && !alfanjeEsclavoSirve(e, j)) return err(esclavoConAlfanje(j) ? 'Aquí tu esclavo no puede usar su alfanje.' : `Tu esclavo necesita su alfanje para ${a.tipo === 'robo' ? 'robar' : 'atacar a muerte'}: dáselo desde la carta del alfanje en tu mano («Dárselo al esclavo»).`);
+    if (a.tipo === 'duelo' && tieneEsp(d, 'K1')) return err('Quien porta el Ejército de Kanmakán no puede ser desafiado a duelo.');
+    return ok();
+  }
   if (a.tipo === 'robo') {
     if (data.config.sinRobarPrimerasRondas && e.ronda <= data.config.primerosTurnosSinMatar && !libre) return err('Nadie puede robar en las 2 primeras rondas.');
     if (j.pj === '1') return err('Nureddín no puede robar.');
@@ -242,8 +253,8 @@ export function atacar(data, e, pid, a, { npc = false, cont = null } = {}) {
   if (t) t.principal = true;
   const nurHonor = (j.pj === '1' || d.pj === '1') && ['El Cairo', 'Damasco', 'Aleppo'].includes(j.ciudad) && a.tipo === 'duelo';
   const pedirNur = j.pj === '1' && nurHonor ? { dinares: Math.max(0, Math.floor(a.pedirDinares || 0)), noches: Math.max(0, Math.floor(a.pedirNoches || 0)) } : null;
-  const P = e.pelea = { id: ++e.seq, tipo: a.tipo, atk: pid, def: a.objetivo, ciudad: j.ciudad, nur: nurHonor, pedirNur, cont, rondaAnis: false, usa: {}, ayudante: null, cat: null, numeros: [], noRechazable: !!a.noRechazable };
-  log(e, `${j.nombre} ${a.tipo === 'robo' ? 'grita «¡Esto es un asalto!» contra' : a.tipo === 'matar' ? 'ataca a muerte a' : 'desafía a duelo a'} ${d.nombre}.`, { pid, peleaId: P.id });
+  const P = e.pelea = { id: ++e.seq, tipo: a.tipo, atk: pid, def: a.objetivo, ciudad: j.ciudad, nur: nurHonor, pedirNur, cont, rondaAnis: false, usa: {}, ayudante: null, cat: null, numeros: [], noRechazable: !!a.noRechazable, mandaEsclavo: !!a.esclavo && nEsclavos(j, 'esclavoPelea') > 0 };
+  log(e, `${j.nombre} ${a.tipo === 'robo' ? 'grita «¡Esto es un asalto!» contra' : a.tipo === 'matar' ? 'ataca a muerte a' : 'desafía a duelo a'} ${d.nombre}.`, { pid, peleaId: P.id, ...esclavosLog(e, P.mandaEsclavo ? j : null, d) });
   avisoBagdadYafar(data, e, P);
   // Jorge (8 de noviembre): si Yafar (NPC o jugador) asalta o ataca a muerte a Zein o a Zubayda y ella no lleva armas a la vista
   // (un arma escondida no cuenta), Yafar queda Buscado, gane o pierda.
@@ -468,14 +479,24 @@ function heridaDeDaga(data, e, P, res) {
     else log(e, `La Daga de manga de ${nombre(e, x)} no hace nada más: ${Y.nombre} no ganó la pelea y no estaba herido.`, { pid: x });
   }
 }
-// El esclavo de pelea (11.3) pelea como tú, pero ya viene con destreza en alfanje: solo puede llevar alfanje (el de su amo) o nada.
+// El esclavo de pelea (11.3) pelea como tú, pero ya viene con destreza en alfanje: lleva SU alfanje o nada (Jorge, 30 de noviembre:
+// el de la Rebelión de los Zanj ya lo trae; a los demás se lo das con «Dárselo al esclavo»; ya no pelea con el tuyo).
+// En Bagdad, sin Firmán ni Torneo del Califa, el alfanje no se usa (como el de cualquiera).
+export const alfanjeEsclavoSirve = (e, j, ciudad = j?.ciudad) => !!esclavoConAlfanje(j) && !(ciudad === 'Bagdad' && !e.mods?.armasBagdad);
+// Para la animación 3D (vista3d.js): con qué pelea el esclavo que pelea por cada lado ('alfanje' o 'sinArmas'), escrito en la línea del
+// registro que abre la pelea, para que la animación no dependa de lo que pase después (si el esclavo muere, ya no está en la mano).
+export const armaEsclavo = (e, j) => (j && nEsclavos(j, 'esclavoPelea') > 0 ? (alfanjeEsclavoSirve(e, j) ? 'alfanje' : 'sinArmas') : null);
+export function esclavosLog(e, atk, def) {
+  const a = armaEsclavo(e, atk), d = armaEsclavo(e, def);
+  return { ...(a ? { escAtk: a } : {}), ...(d ? { escDef: d } : {}) };
+}
 // Con alfanje pelea con armas y destreza (D); sin él, con destreza y sin armas (B). Pelea uno solo, por más esclavos que tengas.
 export function perfilPelea(data, e, P, pid) {
   if (!P?.conEsclavo?.[pid]) {
     const pf = perfil(data, e, pid, P?.ciudad), m = armaPrincipal(data, e, P, pid);
     return { ...pf, arma: m, cat: m ? (destrezaEnArma(e.jugadores[pid], m) ? 'D' : 'C') : pf.cat };
   }
-  const alf = armasUsables(data, e, e.jugadores[pid], P.ciudad).includes('alfanje');
+  const alf = alfanjeEsclavoSirve(e, e.jugadores[pid], P.ciudad);
   return { pid, armas: alf ? ['alfanje'] : [], destreza: true, general: false, cat: alf ? 'D' : 'B', esclavo: true };
 }
 // Escudo de cuero (Jorge, 28 de noviembre: «borra todo sobre escudo»): 1) siempre para las flechas, pero aguanta 3 y al tercero se
@@ -716,7 +737,9 @@ function disparo(data, e, tirador, blanco, titulo) {
 // principal en su siguiente turno y queda herido el turno que sigue). En la categoría A no hay golpe de gracia: quien pierde muere.
 // Empate: los dos quedan heridos.
 // Si por quien pierde peleaba su esclavo de pelea, muere el esclavo; el amo no muere ni queda herido, pero paga lo demás.
-const marcarEsclavos = (data, e, P) => { P.conEsclavo = Object.fromEntries([P.atk, P.def].filter(Boolean).map((x) => [x, nEsclavos(e.jugadores[x], 'esclavoPelea') > 0])); };
+// Jorge (30 de noviembre): quien ataca elige en Acciones si pelea él o manda a su esclavo (P.mandaEsclavo); quien se defiende con
+// esclavo de pelea, como siempre, lo pone a pelear en su lugar.
+const marcarEsclavos = (data, e, P) => { P.conEsclavo = Object.fromEntries([P.atk, P.def].filter(Boolean).map((x) => [x, nEsclavos(e.jugadores[x], 'esclavoPelea') > 0 && (x !== P.atk || !!P.mandaEsclavo)])); };
 const mata = (P, r) => r.margen >= GOLPE_DE_GRACIA;   // también en la categoría A (Jorge, 09:20)
 function textoConsecuencia(e, P, r) {
   if (r.empate) {
@@ -738,9 +761,16 @@ function textoConsecuencia(e, P, r) {
   const porque = P.cat === 'A' ? ` (golpe de gracia: el dado cayó a ${r.margen} del número)` : ` (golpe de gracia: ganó por ${r.margen})`;
   return esc ? `${pre}entrega a ${nG} todo lo que tiene${porque}.` : `${nL} muere y ${nG} se queda con todo lo suyo${porque}.`;
 }
+// El alfanje del esclavo muerto se lo lleva quien lo mató (Jorge, 30 de noviembre); si no lo mató un jugador, queda a la venta en
+// el mercado de la ciudad donde murió.
 function muereEsclavo(data, e, pid, por) {
-  const j = e.jugadores[pid]; if (!j || !quitarPrimero(j, 'item', 'esclavoPelea')) return;
-  log(e, `Muere el esclavo de pelea de ${j.nombre} a manos de ${nombre(e, por)}: peleaba en su lugar.`, { pid, aviso: true });
+  const j = e.jugadores[pid], c = j && esclavoQuePelea(j); if (!c || !quitarCarta(j, c.uid)) return;
+  const K = por && por !== pid ? e.jugadores[por] : null;
+  log(e, `Muere el esclavo de pelea de ${j.nombre}${K ? ` a manos de ${K.nombre}` : ''}: peleaba en su lugar.`, { pid, aviso: true });
+  if (c.extra?.alfanje) {
+    if (K && !K.eliminado) { delete c.extra.alfanje; darItem(e, K, 'alfanje'); log(e, `${K.nombre} se queda con el alfanje del esclavo.`, { pid: K.id, aviso: true }); }
+    else alfanjeEsclavoAlMercado(e, c, j.ciudad);
+  }
   alertaRoja(e, pid, 'Tu esclavo de pelea perdió y murió en tu lugar. Tú sigues con vida y sin herida, pero pagas lo que se perdía en esa pelea.');
 }
 function buscadoPor(data, e, A, D, tipo, mascara) {
@@ -969,7 +999,7 @@ export const RAYHAN_PELEA = { nombre: 'Rayhán', bono: 2 };
 export function peleaRayhan(data, e, { por = null, victima, cont, nLog = null, atacante = null }) {
   const V = e.jugadores[victima], A = atacante || { nom: RAYHAN_PELEA.nombre, bono: RAYHAN_PELEA.bono, partes: [`alfanje +${RAYHAN_PELEA.bono} (con destreza)`], intro: 'Rayhán, esclavo de pelea con alfanje y destreza en alfanje,' };
   const P = e.peleaRayhan = { tipo: 'matar', rayhan: true, por, atk: null, def: victima, ciudad: V.ciudad, nLog, cont, mods: { [victima]: {} }, rayhanMenos: 0,
-    nom: A.nom, bono: A.bono, partesBono: A.partes, queda: A.queda || null, conEsclavo: { [victima]: nEsclavos(V, 'esclavoPelea') > 0 } };
+    nom: A.nom, bono: A.bono, partesBono: A.partes, queda: A.queda || null, quedaAlfanje: A.queda === 'esclavoPelea' && A.arma === 'alfanje', conEsclavo: { [victima]: nEsclavos(V, 'esclavoPelea') > 0 } };
   P.titulo = `Ataque a muerte: ${P.nom} contra ${V.nombre}`;
   const nD = nPel(e, P, victima), npcR = !por || esNPC(e, por), npcV = esNPC(e, victima);
   const md = (o) => { const d = mostrarDados(e, { titulo: P.titulo, ...o }); if (d && nLog) d.peleaNPC = nLog; return d; };
@@ -1052,7 +1082,7 @@ function aplicarRayhan(data, e) {
     else { herir(e, V.id, true); log(e, `${may(P.nom)} gana${P.cat === 'A' ? ` (el dado cayó a ${r.margen} del número)` : ` por ${r.margen}`}: no alcanza el golpe de gracia. ${V.nombre} queda MAL HERIDO.`, { pid: V.id, aviso: true }); }
   } else {
     gana = 'victima';
-    if (P.queda) { darItem(e, V, P.queda); log(e, `${V.nombre} vence ${esc ? 'con su esclavo de pelea ' : ''}a ${P.nom} y se lo queda: ahora es suyo.`, { pid: V.id, aviso: true }); }      // Zanj: si lo vences, te lo quedas
+    if (P.queda) { darItem(e, V, P.queda, P.quedaAlfanje ? { alfanje: { zanj: true } } : undefined); log(e, `${V.nombre} vence ${esc ? 'con su esclavo de pelea ' : ''}a ${P.nom} y se lo queda: ahora es suyo${P.quedaAlfanje ? ', con su alfanje' : ''}.`, { pid: V.id, aviso: true }); }      // Zanj: si lo vences, te lo quedas
     else { e.rayhanMuerto = true; log(e, `${V.nombre} vence a ${P.nom}, que muere: era un esclavo y ya nadie podrá contratarlo.`, { pid: V.id, aviso: true }); }
   }
   const f = P.cont && CONT[P.cont.fn]; if (f) f(data, e, P.cont.args || {}, { gana, dado: P.dado || 1 });

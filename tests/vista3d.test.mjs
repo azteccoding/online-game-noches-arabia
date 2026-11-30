@@ -123,20 +123,20 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   let J = vista3d(data, e).jugadores[jamil];
   assert.equal(J.esclavo, true, 'el esclavo de pelea se ve junto a su amo'); assert.equal(J.esclavoArma, '', 'sin un arma para él, no pelea');
   assert.equal(vista(data, e, adi).e3d.jugadores[jamil].esclavo, true, 'los demás también lo ven: es público');
-  // su amo no tiene destreza y solo hay un arma: el esclavo pelea por él con esa (11.3, caso 1)
+  // Jorge (30 de noviembre): el esclavo pelea con SU alfanje (el de los Zanj o el que su amo le dio), nunca con el de su amo
   darItem(e, e.jugadores[jamil], 'alfanje');
   J = vista3d(data, e).jugadores[jamil];
-  assert.equal(J.armaPelea, 'alfanje'); assert.equal(J.esclavoArma, 'alfanje', 'pelea por su amo con la única arma');
+  assert.equal(J.armaPelea, 'alfanje'); assert.equal(J.esclavoArma, '', 'el alfanje de su amo no es suyo');
+  { const c = e.jugadores[jamil].mano.find((x) => x.ref === 'alfanje'); assert.ok(g.act(jamil, { t: 'alfanjeEsclavo', uid: c.uid }).ok); }
+  J = vista3d(data, e).jugadores[jamil];
+  assert.equal(J.armaPelea, '', 'se lo dio: ya no lo lleva su amo'); assert.equal(J.esclavoArma, 'alfanje', 'ahora pelea con su alfanje');
   // dos esclavos siguen siendo un solo monito (el dato es sí o no)
   darItem(e, e.jugadores[jamil], 'esclavoPelea');
   assert.equal(vista3d(data, e).jugadores[jamil].esclavo, true);
-  // Nureddín tiene destreza con su cimitarra: el esclavo solo pelea si hay un arma de más, y pelea con esa (caso 2)
-  darItem(e, e.jugadores[nur], 'esclavoPelea');
+  // el esclavo de la Rebelión de los Zanj ya trae su alfanje
+  darItem(e, e.jugadores[nur], 'esclavoPelea', { alfanje: { zanj: true } });
   let N = vista3d(data, e).jugadores[nur];
-  assert.equal(N.esclavo, true); assert.equal(N.esclavoArma, '', 'con una sola arma, la usa su amo');
-  darItem(e, e.jugadores[nur], 'alfanje');
-  N = vista3d(data, e).jugadores[nur];
-  assert.equal(N.armaPelea, 'cimitarra'); assert.equal(N.esclavoArma, 'alfanje', 'el esclavo toma el arma que sobra');
+  assert.equal(N.esclavo, true); assert.equal(N.armaPelea, 'cimitarra'); assert.equal(N.esclavoArma, 'alfanje', 'el de los Zanj pelea con su alfanje');
   // en Bagdad, sin Firmán, nadie pelea con armas: tampoco el esclavo; pero sigue al lado de su amo
   e.jugadores[nur].ciudad = 'Bagdad'; if (e.mods) e.mods.armasBagdad = false;
   N = vista3d(data, e).jugadores[nur];
@@ -169,7 +169,7 @@ assert.equal(laudDeLinea({ n: 7, texto: 'Jorge toca el laúd en Bagdad: gana 1 n
   // con los dos esclavos lleva los dos monitos, y el que pelea es el peleador
   darItem(e, e.jugadores[jamil], 'esclavoPelea');
   J = vista3d(data, e).jugadores[jamil];
-  assert.equal(J.esclavo, true); assert.equal(J.cargador, true, 'peleador y cargador a la vez'); assert.notEqual(J.esclavoArma, '', 'el peleador sí pelea por su amo');
+  assert.equal(J.esclavo, true); assert.equal(J.cargador, true, 'peleador y cargador a la vez'); assert.equal(J.esclavoArma, '', 'el peleador sin alfanje propio pelea sin armas');
   // en Bagdad, sin Firmán, no hay armas; el cargador sigue al lado de su amo
   e.jugadores[jamil].ciudad = 'Bagdad'; if (e.mods) e.mods.armasBagdad = false;
   J = vista3d(data, e).jugadores[jamil];

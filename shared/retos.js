@@ -5,7 +5,7 @@ import {
   ok, err, rnd, dado, dados, suma, par, log, nombre, ciudadDe, objDe, activos, humanosVivos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, pagar, patrimonio,
   publicarCarta, cartaDatos, robar, eliminar, TESOROS, HOOK, esLibro, valorLibro, mostrarDados, consumirObj, info, pedir, registrar, CONT, ofrecerObjetos, devolverObjeto, recortarMano, robarBotin, ITEMS, puedePrincipal, tarifa,
 itemDatos, soloJambiya, MSJ_SOLO_JAMBIYA, puedeEntrenarArma, tieneDestrezaGeneral, darDestreza, ALFOMBRAS, alfombrasEn, moverAlfombras, tieneCarga, limiteCarga, nCarga, viajePorMar, HERIDO_BARCO, deudasDe, deudaDe, contraerDeuda, pagarDeuda, enPartida, devolverPrincipal, alertaRoja, esclavasEnBazar, devolverEsclava, sacarEsclava } from './base.js';
-import { peleaNPC, perfil, armasUsables, peleaRayhan } from './pelea.js';
+import { peleaNPC, perfil, armasUsables, peleaRayhan, esclavosLog } from './pelea.js';
 
 const m1 = (data, id) => data.retos.retos.find((r) => r.id === id);
 
@@ -1481,7 +1481,7 @@ function rayhanInicioTurno(data, e, pid) {
   const v = e.jugadores[R.victima];
   if (!v || v.eliminado || v.sacado) { e.rayhan = null; log(e, 'Rayhán sale de Bagdad, pero su víctima ya no está en la partida. No cobra nada.', { pid, aviso: true }); return cerrarReto(data, e, pid, 'R68', false); }
   if (v.perdido || v.transito) { e.rayhan = null; log(e, `Rayhán busca a ${v.nombre}, pero no lo encuentra: ${v.perdido ? 'está en el Jorasán' : 'va de camino'}. No cobra nada.`, { pid, aviso: true }); return cerrarReto(data, e, pid, 'R68', false); }
-  log(e, `${RAYHAN.etq} sale de Bagdad y se planta frente a ${v.nombre} en ${v.ciudad} para pelear.`, { pid: v.id, peleaNPC: RAYHAN.figura, etq: RAYHAN.etq, armaNPC: RAYHAN.arma, desde: RAYHAN.desde });
+  log(e, `${RAYHAN.etq} sale de Bagdad y se planta frente a ${v.nombre} en ${v.ciudad} para pelear.`, { pid: v.id, peleaNPC: RAYHAN.figura, etq: RAYHAN.etq, armaNPC: RAYHAN.arma, desde: RAYHAN.desde, ...esclavosLog(e, null, v) });
   peleaRayhan(data, e, { por: pid, victima: v.id, nLog: e.logN, cont: { fn: 'r68.cobra', args: { pid, vid: v.id, ciudad: v.ciudad } } });
 }
 // Después de la pelea (Jorge, 28 de noviembre: ataque a muerte normal) se paga el precio que salió al contratarlo, salvo que Rayhán muera.
@@ -1506,6 +1506,6 @@ export function rayhanFinTurno(data, e, pid) {
   if (j.dinares >= R.deuda) { j.dinares -= R.deuda; log(e, `${j.nombre} le paga a Rayhán los ${R.deuda} dinares que le debía.`, { pid }); e.rayhan = null; return; }
   e.rayhan = null;
   log(e, `${j.nombre} no le pagó a Rayhán: Rayhán viene a cobrar y lo ataca a muerte.`, { pid, aviso: true });
-  log(e, `${RAYHAN.etq} se planta frente a ${j.nombre} en ${j.ciudad} para cobrarse con sangre.`, { pid, peleaNPC: RAYHAN.figura, etq: RAYHAN.etq, armaNPC: RAYHAN.arma, desde: RAYHAN.desde });
+  log(e, `${RAYHAN.etq} se planta frente a ${j.nombre} en ${j.ciudad} para cobrarse con sangre.`, { pid, peleaNPC: RAYHAN.figura, etq: RAYHAN.etq, armaNPC: RAYHAN.arma, desde: RAYHAN.desde, ...esclavosLog(e, null, j) });
   peleaRayhan(data, e, { por: null, victima: pid, nLog: e.logN, cont: null });
 }

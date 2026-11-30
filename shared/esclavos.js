@@ -9,6 +9,7 @@
 //    Si no te alcanza para el amarre, también se va y se queda a la venta en esa ciudad. Nadie más puede tomar un esclavo amarrado.
 //  - En combate, el de pelea sigue la regla 11.3 del reglamento extendido (pelea.js: esclavosArmados).
 //  - No se venden al mercado; un ladrón que te gana se los lleva con lo demás (11.3: «el ladrón los captura»).
+import { alfanjeEsclavoAlMercado } from './objetos.js';
 import { ok, err, log, tieneObj, quitarCarta, darItem, info, alertaRoja, ITEMS, ESCLAVOS, esEsclavo, cargaExcedida, sobrecarga, ESCLAVAS, ciudadesEsclavo, esclavosEn, sacarEsclavo, dejarEsclavoEn, devolverEsclava, esclavasPorCiudad } from './base.js';
 
 // Esclavas abisinias (Jorge, 28 de noviembre), al empezar el turno de su ama o amo: por cada una paga 2 dinares y gana una «noche de
@@ -68,12 +69,12 @@ export function inicioTurno(data, e, pid) {
   for (const c of j.mano.filter(esEsclavo)) {
     const paga = ESCLAVOS.tipos[c.ref].paga;
     if (j.dinares >= paga) { j.dinares -= paga; continue; }
-    quitarCarta(j, c.uid); idos.push(nombreDe(c)); dejarEsclavoEn(e, c.ref, j.ciudad);
+    quitarCarta(j, c.uid); idos.push(nombreDe(c)); dejarEsclavoEn(e, c.ref, j.ciudad); alfanjeEsclavoAlMercado(e, c, j.ciudad);
     log(e, `A ${j.nombre} no le alcanza para la paga de su ${nombreDe(c)} (${paga} dinar${paga === 1 ? '' : 'es'}): se va y se queda a la venta en ${j.ciudad}, pero le deja sus cosas.`, { pid, aviso: true });
   }
   for (const x of amarradosDe(e, pid)) {
     if (j.dinares >= ESCLAVOS.amarre) { j.dinares -= ESCLAVOS.amarre; continue; }
-    e.esclavosAmarrados.splice(e.esclavosAmarrados.indexOf(x), 1); idos.push(`${nombreDe(x.carta)} amarrado en ${x.ciudad}`); dejarEsclavoEn(e, x.carta.ref, x.ciudad);
+    e.esclavosAmarrados.splice(e.esclavosAmarrados.indexOf(x), 1); idos.push(`${nombreDe(x.carta)} amarrado en ${x.ciudad}`); dejarEsclavoEn(e, x.carta.ref, x.ciudad); alfanjeEsclavoAlMercado(e, x.carta, x.ciudad);
     log(e, `A ${j.nombre} no le alcanza para el amarre de su ${nombreDe(x.carta)} en ${x.ciudad}: se suelta y se queda a la venta en ${x.ciudad}.`, { pid, aviso: true });
   }
   if (idos.length && !j.npc) {

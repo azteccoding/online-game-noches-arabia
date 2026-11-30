@@ -150,7 +150,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
     if (!dadoPelea) { if (!P.viva && !dados) peleaHecha.current = P.n; return; }                  // terminó sin pelear
     if (!dadosDePelea(dados, P)) return;                                         // dados de otra pelea (BUG5): no se anima esta
     peleaHecha.current = P.n;
-    const arma = (id) => armaDePelea(e3d, P, id), esclavo = (id) => e3d.jugadores?.[id]?.esclavoArma || '';      // el esclavo que pelea por su amo se planta junto a él
+    const arma = (id) => armaDePelea(e3d, P, id), esclavo = (id) => P.esclavos?.[id] || '';      // si pelea su esclavo, en la animación pelea él y no su amo (30 nov)
     enCola(async (e) => { await quietos(P.atk, P.def); return e.formarPelea(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) }); });
   }, [lista, P?.n, P?.viva, dadoPelea, dados?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lista) escenaActual()?.ponerFichaPropia?.(miId); }, [lista, miId]);   // solo tu monito gira

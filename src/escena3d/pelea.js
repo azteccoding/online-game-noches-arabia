@@ -16,12 +16,13 @@ const rebote = (u) => { const c = 1.70158; return 1 + (c + 1) * (u - 1) ** 3 + c
 // Coreografía de cada arma: [inicio, duración, movimiento, lado, fuerza].
 //   tajo = cimitarra (tajos amplios y curvos) · estocada = jambiya (cortas y rápidas) · mazazo = alfanje (golpes pesados)
 //   tiro = arco (a distancia, con la flecha en vuelo) · puno = sin armas (puños y empujones)
+// Jorge (30 de noviembre): «haz que sean dos golpes de cada monito en la animación de pelea»: dos en el ataque y dos en la réplica.
 const SERIE = {
-  cimitarra: { ataque: [[0, 0.64, 'tajo', 1, 1], [0.6, 0.64, 'tajo', -1, 1], [1.2, 0.72, 'tajo', 1, 1.3]], replica: [[0, 0.66, 'tajo', -1, 1.1]] },
-  jambiya: { ataque: [[0, 0.3, 'estocada', 1, 0.7], [0.27, 0.3, 'estocada', -1, 0.7], [0.54, 0.3, 'estocada', 1, 0.7], [0.88, 0.3, 'estocada', -1, 0.8], [1.15, 0.36, 'estocada', 1, 1.1]], replica: [[0, 0.3, 'estocada', 1, 0.8], [0.27, 0.34, 'estocada', -1, 1]] },
-  alfanje: { ataque: [[0, 1.05, 'mazazo', 1, 1.3], [1.0, 1.12, 'mazazo', 1, 1.5]], replica: [[0, 1.08, 'mazazo', 1, 1.4]] },
+  cimitarra: { ataque: [[0, 0.64, 'tajo', 1, 1], [0.62, 0.72, 'tajo', -1, 1.3]], replica: [[0, 0.66, 'tajo', -1, 1.1], [0.64, 0.72, 'tajo', 1, 1.25]] },
+  jambiya: { ataque: [[0, 0.32, 'estocada', 1, 0.8], [0.34, 0.38, 'estocada', -1, 1.1]], replica: [[0, 0.32, 'estocada', 1, 0.8], [0.34, 0.38, 'estocada', -1, 1.05]] },
+  alfanje: { ataque: [[0, 1.05, 'mazazo', 1, 1.3], [1.0, 1.12, 'mazazo', 1, 1.5]], replica: [[0, 1.08, 'mazazo', 1, 1.4], [1.02, 1.12, 'mazazo', 1, 1.45]] },
   arco: { ataque: [[0.55, 1.5, 'tiro', 1, 1]], replica: [[0.55, 1.5, 'tiro', 1, 1]] },
-  '': { ataque: [[0, 0.36, 'puno', 1, 0.8], [0.33, 0.36, 'puno', -1, 0.8], [0.66, 0.36, 'puno', 1, 0.9], [1.02, 0.44, 'puno', -1, 1.3]], replica: [[0, 0.36, 'puno', 1, 0.9], [0.33, 0.42, 'puno', -1, 1.1]] },
+  '': { ataque: [[0, 0.38, 'puno', 1, 0.9], [0.38, 0.44, 'puno', -1, 1.3]], replica: [[0, 0.38, 'puno', 1, 0.9], [0.38, 0.44, 'puno', -1, 1.15]] },
 };
 const IMPACTO = { tajo: 0.53, estocada: 0.5, mazazo: 0.6, tiro: 0.62, puno: 0.5 };       // fracción del movimiento en que llega el golpe (o sale la flecha)
 const SILBIDO = { tajo: 0.38, estocada: 0.28, mazazo: 0.46 };
@@ -36,8 +37,9 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
   // replica: el segundo responde · acierta: la flecha del primero da en el blanco (solo animación) · ritmo: velocidad de la secuencia
   // formar: solo se plantan uno frente al otro, en guardia, y esperan (Jorge, 23 de noviembre: la pelea va después de los dados);
   // los golpes llegan con golpear() y la formación se deshace con soltar().
-  // esclavos: [arma, arma] — el arma con la que pelea el esclavo peleador de cada uno ('' o nada: no pelea). Se planta al frente junto
-  // a su amo, un paso hacia el fondo, y repite sus golpes un instante después (27 de noviembre). Solo animación.
+  // esclavos: [arma, arma] — si por uno de los dos pelea su esclavo de pelea: 'alfanje' o 'sinArmas' ('' o nada: pelea él mismo).
+  // Jorge (30 de noviembre): «en la animación debe pelear el esclavo si es que lo escogiste»: el monito del esclavo sale a pelear en
+  // lugar de su amo, que se queda en su sitio. Solo animación.
   function iniciar(iA, iB, alTerminar, { replica = true, acierta = false, ritmo = 1, formar = false, esclavos = null } = {}) {
     if (P) return false;
     const A = fichas.fichas[iA], B = fichas.fichas[iB];
@@ -46,18 +48,17 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
     // el duelo se planta delante de la ciudad; si un arquero necesita tomar distancia y no hay tablero, todo se corre hacia dentro
     const margen = [A, B].map((f) => sep + (f.arma === 'arco' ? RETROCESO + 0.55 : 0.95)), tope = ANCHO / 2 - 0.75;
     const cx = Math.min(tope - margen[1], Math.max(-tope + margen[0], c.pos.x));
-    const lado = [-1, 1], L = [A, B].map((f, q) => ({
-      f, q, tipo: f.arma || '', arma: fichas.armaDe(f), guardia: GUARDIA(f.arma || ''), giro0: f.giro, giroDuelo: -lado[q] * Math.PI / 2, fx: -lado[q], fz: 0,
-      puesto: new THREE.Vector3(cx + lado[q] * sep, 0, cz), casa: new THREE.Vector3(), estela: null,
-    }));
+    const lado = [-1, 1], L = [A, B].map((amo, q) => {
+      const tipoE = esclavos?.[q] ? (esHoja(esclavos[q]) ? esclavos[q] : '') : null, E = tipoE != null ? fichas.esclavoDe(amo) : null;
+      const f = E ? sustituto(amo, E, tipoE) : amo;
+      return { f, q, E, tipo: f.arma || '', arma: E ? (tipoE ? fichas.armaEsclavo(amo, tipoE) : null) : fichas.armaDe(f), guardia: GUARDIA(f.arma || ''), giro0: f.giro, giroDuelo: -lado[q] * Math.PI / 2, fx: -lado[q], fz: 0,
+        puesto: new THREE.Vector3(cx + lado[q] * sep, 0, cz), casa: new THREE.Vector3(), casa0: E ? E.nodo.position.clone() : null, estela: null };
+    });
     for (const F of L) {
-      const tipoE = esHoja(esclavos?.[F.q]) ? esclavos[F.q] : '', E = tipoE ? fichas.esclavoDe(F.f) : null;
-      F.esc = !E ? null : { E, q: F.q, tipo: tipoE, arma: fichas.armaEsclavo(F.f, tipoE), guardia: GUARDIA(tipoE), sinTiro: true, giro0: E.giro, casa: E.nodo.position.clone(),
-        puesto: new THREE.Vector3(F.puesto.x - lado[F.q] * 0.2, 0, F.puesto.z - 0.62) };
-      if (F.esc) { E.enPelea = true; F.esc.arma.grupo.visible = true; F.esc.arma.grupo.scale.setScalar(0.001); }
+      if (F.E) F.E.enPelea = true;
       if (F.arma) { F.arma.grupo.visible = true; F.arma.grupo.scale.setScalar(0.001); if (esHoja(F.tipo)) F.estela = (F.arma.estela ||= efectos.crearEstela(F.tipo === 'alfanje' ? 0xffe0b0 : 0xf4fbff, 18, F.tipo === 'jambiya' ? 0.13 : 0.2)); }
       if (F.f.accesorio) F.f.accesorio.visible = F.tipo !== 'cimitarra';
-      F.f.control = () => {}; F.f.elegida = false;
+      if (!F.E) { F.f.control = () => {}; F.f.elegida = false; }
     }
     // línea de tiempo: ataque de A, réplica de B
     const golpes = []; let t = T_ENTRA + 0.2;
@@ -219,10 +220,10 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
 
   // Coloca un luchador tal como está en el instante t (y, si su hoja va en pleno golpe, deja una muestra para la estela).
   function colocar(F, t, s, atraso) {
-    const c = P.ciudad, f = F.f, o = postura(F, t), r = c.ranuras[f.ranura];
+    const c = P.ciudad, f = F.f, o = postura(F, t), r = F.casa0 ? null : c.ranuras[f.ranura];
     const entra = paso(0, T_ENTRA, t), sale = P.tSale === Infinity ? 0 : paso(P.tSale, P.tFin, t), enDuelo = entra * (1 - sale), saca = t < P.tSale ? rebote(paso(0.3, 0.7, t)) : 1 - paso(P.tSale, P.tSale + 0.3, t);
     const salto = 0.42 * (Math.sin(Math.PI * entra) + Math.sin(Math.PI * sale));
-    F.casa.set(c.pos.x + r.x * s, 0, c.pos.z + r.z * s);
+    if (F.casa0) F.casa.copy(F.casa0); else F.casa.set(c.pos.x + r.x * s, 0, c.pos.z + r.z * s);
     const x = mix(F.casa.x, F.puesto.x, enDuelo) + (F.fx * o.av) * enDuelo, z = mix(F.casa.z, F.puesto.z, enDuelo) + (-F.fx * o.lat) * enDuelo;
     f.nodo.position.set(x, tablero.altura(x, z), z);
     f.cuerpo.position.y = (o.y * enDuelo + salto) * s;
@@ -237,26 +238,16 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
       if (F.estela && o.estela) { f.nodo.updateMatrixWorld(true); F.estela.muestra(F.arma.grupo.localToWorld(v1.copy(F.arma.base).lerp(F.arma.punta, 0.5)), F.arma.grupo.localToWorld(v2.copy(F.arma.punta)), atraso); }      // solo la mitad de la punta deja estela
     }
   }
-  // El esclavo peleador de un luchador: va de su sitio a su puesto (junto a su amo, hacia el fondo y medio paso adelante) y hace
-  // lo mismo que él con un instante de retraso y menos vuelo. Sin estela ni chispas: los golpes que cuentan son los de su amo.
-  function colocarEsclavo(F, t, s) {
-    const X = F.esc, E = X.E, o = postura(X, t - 0.14);
-    const entra = paso(0.1, T_ENTRA + 0.1, t), sale = P.tSale === Infinity ? 0 : paso(P.tSale, P.tFin, t), enDuelo = entra * (1 - sale), saca = t < P.tSale ? rebote(paso(0.4, 0.8, t)) : 1 - paso(P.tSale, P.tSale + 0.3, t);
-    const x = mix(X.casa.x, X.puesto.x, enDuelo) + F.fx * o.av * 0.8 * enDuelo, z = mix(X.casa.z, X.puesto.z, enDuelo) - F.fx * o.lat * enDuelo;
-    E.nodo.position.set(x, tablero.altura(x, z), z);
-    E.cuerpo.position.y = (o.y * enDuelo + 0.3 * (Math.sin(Math.PI * entra) + Math.sin(Math.PI * sale))) * s;
-    let dg = F.giroDuelo - X.giro0; dg = Math.atan2(Math.sin(dg), Math.cos(dg));
-    E.giro = X.giro0 + dg * enDuelo + o.giro * 0.8 * enDuelo;
-    E.cuerpo.rotation.set(o.cab * enDuelo, E.giro, o.lad * enDuelo, 'YXZ');
-    E.cuerpo.scale.set(mix(1, o.ex, enDuelo) * s, mix(1, o.ey, enDuelo) * s, mix(1, o.ex, enDuelo) * s);
-    const k = Math.min(1, Math.max(0, saca)) * enDuelo;
-    E.brazo.rotation.x = o.bx * k; E.mano.rotation.x = (o.fil - o.bx) * k; E.fig.alzar(Math.min(1, Math.max(0, (-o.bx * k) / 2.4)));
-    X.arma.grupo.scale.setScalar(Math.max(0.001, saca));
+  // El monito del esclavo que pelea en lugar de su amo (Jorge, 30 de noviembre): se anima como cualquier luchador, con el arma del
+  // esclavo (su alfanje, o sin armas); su amo se queda en su sitio. Sale de su lugar junto al amo y vuelve ahí al terminar.
+  function sustituto(amo, E, tipo) {
+    return { id: amo.id, ciudad: amo.ciudad, nodo: E.nodo, cuerpo: E.cuerpo, brazo: E.brazo, mano: E.mano, fig: E.fig, arma: tipo, conEscudo: amo.conEscudo, accesorio: null,
+      get giro() { return E.giro; }, set giro(v) { E.giro = v; } };
   }
   function soltarEsclavo(F) {
-    const X = F.esc; if (!X) return; F.esc = null;
-    X.E.enPelea = false; X.arma.grupo.visible = false;
-    if (X.E.fig) { X.E.brazo.rotation.set(0, 0, 0); X.E.mano.rotation.set(0, 0, 0); X.E.fig.alzar(0); }
+    const E = F.E; if (!E) return; F.E = null;
+    E.enPelea = false;
+    if (E.fig) { E.brazo.rotation.set(0, 0, 0); E.mano.rotation.set(0, 0, 0); E.fig.alzar(0); }
   }
 
   function actualizar(dt, s = 1) {
@@ -267,7 +258,6 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
     // Con pocas imágenes por segundo la hoja recorre mucho entre un cuadro y el siguiente: se toman muestras intermedias para la estela.
     const pasos = Math.max(1, Math.min(6, Math.ceil(dt / 0.011)));
     for (let k = 1; k <= pasos; k++) { const tt = t - dt + (dt * k) / pasos; for (const F of P.L) if (k === pasos || F.estela) colocar(F, tt, s, t - tt); }
-    for (const F of P.L) if (F.esc) { if (F.esc.E.fig && F.f.esclavo === F.esc.E) colocarEsclavo(F, t, s); else soltarEsclavo(F); }
     for (const g of P.golpes) {
       const p = (t - g.t0) / g.dur, At = P.L[g.quien];
       if (!g.silbo && SILBIDO[g.tipo] != null && p >= SILBIDO[g.tipo]) { g.silbo = true; sonido?.tocar('pelea-' + At.tipo, g.fuerza); }
@@ -286,7 +276,7 @@ export function crearPelea({ escena, tablero, fichas, camara, efectos, sonido, m
     for (const F of p.L) {
       if (F.propia) cambiarArma(F, '', false);
       soltarEsclavo(F);
-      const f = F.f; f.control = null; f.brazo.rotation.set(0, 0, 0); f.mano.rotation.set(0, 0, 0); f.rebote = 0.7;
+      const f = F.f; if (!F.E) { f.control = null; f.rebote = 0.7; } f.brazo.rotation.set(0, 0, 0); f.mano.rotation.set(0, 0, 0);
       if (F.arma) { F.arma.grupo.visible = false; F.arma.tensar?.(0, false); F.estela?.cortar(); }
       if (f.accesorio) f.accesorio.visible = true;
     }

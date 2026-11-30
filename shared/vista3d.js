@@ -1,7 +1,7 @@
 // Datos públicos que la capa 3D necesita para animar lo que YA decidió el motor: qué arma se le ve a cada jugador, qué animal
 // lleva, con qué viajó la última vez y quiénes pelean. No decide nada ni revela nada que no fuera público ya.
 import { tieneItem, tieneObj, jambiyaALaMano, ITEMS, nEsclavos } from './base.js';
-import { armasUsables, ARMAS_ATAQUE } from './pelea.js';
+import { armasUsables, ARMAS_ATAQUE, alfanjeEsclavoSirve } from './pelea.js';
 
 const ORDEN_ARMAS = ['cimitarra', 'alfanje', 'jambiya'];
 const ANIMALES = ['caballoMongol', 'caballo', 'camello', 'burro'];
@@ -17,10 +17,10 @@ const RE_PELEA = /^(.+?) (grita «¡Esto es un asalto!» contra|ataca a muerte a
 const TIPO_PELEA = { 'grita «¡Esto es un asalto!» contra': 'robo', 'ataca a muerte a': 'matar', 'desafía a duelo a': 'duelo' };
 export function peleaDeLinea(e, l) {
   if (!l?.pid || !e.jugadores?.[l.pid]) return null;
-  if (l.peleaNPC) return { n: l.n, tipo: 'npc', atk: 'npc:' + l.peleaNPC, def: l.pid, figura: l.peleaNPC, armaNPC: l.armaNPC || (l.peleaNPC === 'CO' ? 'jambiya' : ''), nombre: l.etq || '', ciudad: e.jugadores[l.pid].ciudad, desde: l.desde || null };   // peleaNPC (pelea.js)
+  if (l.peleaNPC) return { n: l.n, tipo: 'npc', atk: 'npc:' + l.peleaNPC, def: l.pid, figura: l.peleaNPC, armaNPC: l.armaNPC || (l.peleaNPC === 'CO' ? 'jambiya' : ''), nombre: l.etq || '', ciudad: e.jugadores[l.pid].ciudad, desde: l.desde || null, esclavos: l.escDef ? { [l.pid]: l.escDef } : {} };   // peleaNPC (pelea.js)
   const m = RE_PELEA.exec(l.texto || ''); if (!m) return null;
   const def = Object.values(e.jugadores).find((x) => x.id !== l.pid && x.nombre === m[3]); if (!def) return null;
-  return { n: l.n, tipo: TIPO_PELEA[m[2]], atk: l.pid, def: def.id, ...(l.peleaId ? { id: l.peleaId } : {}) };
+  return { n: l.n, tipo: TIPO_PELEA[m[2]], atk: l.pid, def: def.id, ...(l.peleaId ? { id: l.peleaId } : {}), esclavos: { ...(l.escAtk ? { [l.pid]: l.escAtk } : {}), ...(l.escDef ? { [def.id]: l.escDef } : {}) } };
 }
 
 // «X toca el laúd en C: gana…» lo escribe la acción de Jamil (shared/personajes.js, case 'laud'). Con su número de línea, la capa 3D
@@ -52,7 +52,7 @@ export function vista3d(data, e) {
     // cargador: quien lleva al menos un esclavo de carga tiene también el monito del cargador (el de la cesta); ese nunca pelea.
     const deAtaque = ORDEN_ARMAS.filter((r) => u.includes(r) && ARMAS_ATAQUE.includes(r)), esclavo = nEsclavos(j, 'esclavoPelea') > 0;
     jugadores[id] = { arma: armaVisible(j), armaPelea: deAtaque[0] || '', arco: u.includes('arco'),
-      esclavo, esclavoArma: esclavo && deAtaque.includes('alfanje') ? 'alfanje' : '',   // 11.3 (Jorge, 28 de noviembre): el esclavo lleva alfanje o nada
+      esclavo, esclavoArma: esclavo && alfanjeEsclavoSirve(e, j) ? 'alfanje' : '',   // Jorge (30 de noviembre): SU alfanje (el de los Zanj o el que le diste) o nada
       cargador: nEsclavos(j, 'esclavoCarga') > 0,
       // Jorge (28 de noviembre): «deberían salir tantos monitos como esclavos tengas». esclavosMas: los que van además del primer
       // peleador y del primer cargador ('EP,EC,EC' = uno de pelea y dos de carga más); estos no pelean en la animación.

@@ -122,7 +122,7 @@ export default function Dados({ s }) {
       const reloj = setTimeout(() => { if (vivo) setEn3d(false); }, total + (flecha || choque || asesinos ? 16000 : 9000));   // por si la animación no avisara
       enCola(async (e) => { if (!vivo) { if (asesinos) soltarAsesinos(asesinos); return; } await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
         if (flecha) await Promise.resolve(e.dispararFlecha(flecha.de, flecha.a, { acierta: flecha.acierta })).catch(() => {});
-        if (choque) { const arma = (id) => armaDePelea(s.e3d, P, id), esclavo = (id) => s.e3d.jugadores?.[id]?.esclavoArma || ''; await Promise.resolve(e.pelear(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) })).catch(() => {}); }
+        if (choque) { const arma = (id) => armaDePelea(s.e3d, P, id), esclavo = (id) => P.esclavos?.[id] || ''; await Promise.resolve(e.pelear(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) })).catch(() => {}); }
         // los Asesinos (Jorge, 28 de noviembre): tres sombras acuchillan a la víctima y cae muerta; el conteo sale después
         if (asesinos) { await Promise.resolve(e.ataqueAsesinos(asesinos)).catch(() => {}); soltarAsesinos(asesinos); } })
         .then(() => { if (vivo) { clearTimeout(reloj); setEn3d(false); } }, () => { if (asesinos) soltarAsesinos(asesinos); });

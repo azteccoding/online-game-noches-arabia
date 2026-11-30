@@ -381,8 +381,8 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
     // Jorge (23 de noviembre): la pelea va en tres tiempos. formarPelea: se plantan uno frente al otro y esperan (ahí se tiran los dados
     // y, si hay arcos, dispararFlecha sale desde la formación); pelear: el choque de armas, y vuelven a su sitio; deshacerPelea: vuelven
     // sin pelear. Sin formación previa, pelear y dispararFlecha hacen todo de corrido, como antes.
-    // esclavoAtacante / esclavoDefensor (27 de noviembre): el arma con la que su esclavo peleador pelea por él ('cimitarra',
-    // 'alfanje' o 'jambiya'); el esclavo se planta al frente junto a su amo. Sin eso (o si no lleva esclavo), se queda en su sitio.
+    // esclavoAtacante / esclavoDefensor (Jorge, 30 de noviembre): si por él pelea su esclavo peleador, con qué ('alfanje' o
+    // 'sinArmas'): el monito del esclavo sale a pelear en su lugar y el amo se queda en su sitio. Sin eso, pelea él mismo.
     // El esclavo cargador no pelea nunca: se queda en su sitio, detrás de donde estaba su amo.
     formarPelea(idAtacante, idDefensor, { armaAtacante, armaDefensor, esclavoAtacante, esclavoDefensor } = {}) {
       return new Promise((ok, mal) => {

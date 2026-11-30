@@ -8,7 +8,7 @@ import {
   VERSION_ESTADO, MIN_LECTURA_MS, MIN_DADOS_MS, AUTOCIERRE_DADOS_MS, rnd, dado, dados, suma, barajar, clone, ok, err, ciudadDe, pjDe, objDe, activos, humanosVivos, enCiudad, nombre, log,
   cartaDatos, itemDatos, publicarCarta, robar, siguienteDados, bloqueado, responderPend, vencerPend, tieneItem, tieneEsp, uid, darItem, quitarCarta, recortarMano, pagar, patrimonio,
   eliminar, HOOK, tarifa, ITEMS, mostrarDados, esLibro, valorLibro, valorVino, mostrarDados as _md, CONT, registrar, pedir,
-textoBuscado, nEsclavos, nochesTratoEsclavas, ESCLAVAS,
+textoBuscado, nEsclavos, esclavosDePelea, nochesTratoEsclavas, ESCLAVAS,
 motivoNoSalir,
 apurosZein, enPartida, POR_CIUDAD, EN_BOTIN, copiasPorCiudad, ponerExistencia, sacarExistencia, quitarPrimero, info, puedePrincipal, BURROS, esRutaMar, viajePorMar, HERIDO_BARCO, jambiyaEscondida, jambiyaALaMano, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, huidaCuentaViaje, ciudadCerrada, motivoCerrada, cobrarDeudasAlLlegar, } from './base.js';
 import { atacar, perfil, validarAtaque, anularPelea, deshacerPelea } from './pelea.js';
@@ -687,7 +687,7 @@ const esHost = (e, pid) => e.host === pid;
 const CAJA_CERRADA = 'La caja del banco está cerrada: ábrela en el panel del banco.';
 const hostAusente = (e) => !e.jugadores[e.host] || !e.jugadores[e.host].conectado;
 const puedeNPC = (e, pid) => esHost(e, pid) || hostAusente(e);
-const LIBRES = ['chat', 'jambiya', 'datiles', 'volver', 'decidir', 'cerrarDados', 'lanzarDados', 'reclamarAnfitrion', 'cancelarTrato', 'proponerTrato', 'responderTrato', 'elegirPj', 'listo', 'iniciar', 'opciones', 'leido', 'votarReinicio', 'ganarYa', 'callarJamil'];
+const LIBRES = ['chat', 'jambiya', 'alfanjeEsclavo', 'datiles', 'volver', 'decidir', 'cerrarDados', 'lanzarDados', 'reclamarAnfitrion', 'cancelarTrato', 'proponerTrato', 'responderTrato', 'elegirPj', 'listo', 'iniciar', 'opciones', 'leido', 'votarReinicio', 'ganarYa', 'callarJamil'];
 
 // Libro de saldos: tras cada acción o tic del reloj, cada cambio de dinares o noches de un jugador queda en el registro con
 // el importe y el saldo nuevo (las líneas anteriores dicen el motivo).
@@ -892,7 +892,15 @@ function despachar(data, e, pid, j, a, ahora) {
     }
     case 'leido': if (j.extra.ejPend && Number(a.nro) >= j.extra.ejPend.nro) EJ.resolver(data, e, j.id); if (j.extra.cuentoPend && Number(a.nro) >= j.extra.cuentoPend.nro) cobrarCuento(e, j); if (j.extra.mahrPend && Number(a.nro) >= j.extra.mahrPend.nro) cobrarMahr(e, j); if (j.extra.harenPend && Number(a.nro) >= j.extra.harenPend.nro) PJ.cobrarHaren(e, j); if (Number(a.nro) > (j.extra.leidoHasta || 0)) j.extra.leidoHasta = Math.min(Number(a.nro), e.seq); return ok();
     case 'omitirCC': if (!t || t.pid !== pid || !t.ccActual) return err('No hay Carta de Trivias pendiente.'); t.ccActual = null; if (t.finTrasCC) t.fin = true; return ok();
-    case 'atacar': { const r = atacar(data, e, pid, a); if (r.ok) PJ.tras(data, e, pid, 'ataque'); return r; }
+    case 'atacar': { const r = atacar(data, e, pid, { tipo: a.tipo, objetivo: a.objetivo, pedirDinares: a.pedirDinares, pedirNoches: a.pedirNoches, esclavo: !!a.esclavo }); if (r.ok) PJ.tras(data, e, pid, 'ataque'); return r; }
+    case 'alfanjeEsclavo': {   // «Dárselo al esclavo» (Jorge, 30 de noviembre): desde la carta del alfanje, como «Esconder la jambiya»
+      const c = j.mano.find((x) => x.uid === a.uid && x.tipo === 'item' && x.ref === 'alfanje'); if (!c) return err('No tienes ese alfanje.');
+      const E = esclavosDePelea(j).find((x) => !x.extra?.alfanje); if (!E) return err(nEsclavos(j, 'esclavoPelea') ? 'Tu esclavo de pelea ya tiene su alfanje.' : 'No tienes esclavo de pelea.');
+      if (e.pelea && [e.pelea.atk, e.pelea.def].includes(pid)) return err('En plena pelea no.');
+      quitarCarta(j, c.uid); E.extra = { ...(E.extra || {}), alfanje: { dado: true } };
+      log(e, `${j.nombre} le da un alfanje a su esclavo de pelea: ahora pelea con él (y con su destreza en alfanje). Ese alfanje ya no le pesa ni regresa a ${j.nombre}.`, { pid });
+      return ok();
+    }
     case 'comprar': return OBJ.comprar(data, e, pid, a);
     case 'vender': return OBJ.vender(data, e, pid, a);
     case 'tirar': return OBJ.tirar(data, e, pid, a);
@@ -1555,10 +1563,15 @@ export function acciones(data, e, pid) {
   }
   if (!t.principal && !t.ccActual) {
     const objetivos = activos(e).filter((x) => x !== pid && e.jugadores[x].ciudad === j.ciudad && !e.jugadores[x].transito);
+    const conEsc = nEsclavos(j, 'esclavoPelea') > 0;
     for (const tipo of ['robo', 'matar', 'duelo']) {
       const vs = objetivos.map((x) => [x, validarAtaque(data, e, pid, { tipo, objetivo: x })]);
-      const ob = vs.filter(([, v]) => v.ok).map(([x]) => x);
-      if (ob.length) r.push({ k: 'atacar', tipo, objetivos: ob });
+      // Jorge (30 de noviembre): con esclavo de pelea eliges en Acciones si peleas tú o lo mandas a él. modos[x] = el motivo por el que
+      // no se puede de cada forma contra x (null = sí se puede); el ataque sale si alguna de las dos sirve contra alguien.
+      const ve = conEsc ? Object.fromEntries(objetivos.map((x) => [x, validarAtaque(data, e, pid, { tipo, objetivo: x, esclavo: true })])) : {};
+      const ob = vs.filter(([x, v]) => v.ok || ve[x]?.ok).map(([x]) => x);
+      const modos = conEsc ? Object.fromEntries(vs.map(([x, v]) => [x, { yo: v.ok ? null : v.error, esclavo: ve[x].ok ? null : ve[x].error }])) : undefined;
+      if (ob.length) r.push({ k: 'atacar', tipo, objetivos: ob, modos });
       // Jorge (28 nov, «¿por qué no puedo retar a muerte a Yafar?»): si nadie de aquí puede ser atacado así, la acción sale apagada con el motivo
       else if (vs.length) r.push({ k: 'atacar', tipo, objetivos: vs.map(([x]) => x), bloqueado: vs[0][1].error || 'Ahora no puedes.' });
     }
@@ -1672,7 +1685,7 @@ export function vista(data, e, pid) {
     noSalir: yo && e.fase === 'juego' && e.turno?.pid === pid && e.turno.fase !== 'ingreso' && !e.turno.fin ? motivoNoSalir(e, yo) : null, jambiyaOculta: !!yo && tieneItem(yo, 'jambiya') && !jambiyaALaMano(yo),
     caravanas: e.caravanas, ganadores: e.ganadores, derrota: e.derrota, finUltimo: !!e.finUltimo, puedeVolver: puedeVolver(e) && (esHost(e, pid) || (e.ganadores || []).includes(pid)), trasFin: !!e.trasFin, puedoGanarYa: puedeGanarYa(data, e, pid), victoriaYafar: e.victoriaYafar || null, carreras: (e.carrerasActivas || []).map((c) => ({ id: c.id, ciudad: c.ciudad, prog: c.prog, premio: premioCarrera(c.ciudad), carta: cartaDatos(data, 'evento', c.id) })), sinCaravanasBagdad: e.sinCaravanasBagdad, evento: e.evento, mods: publicMods(e), solitario: e.solitario, cajaAbierta: !!e.cajaAbierta, opciones: { dificultad: e.opciones.dificultad, dificultadAsesinos: e.opciones.dificultadAsesinos || 'facil', sinYafar: !!e.opciones.sinYafar },
     pend, acciones: acciones(data, e, pid),
-    mano: yo ? yo.mano.map((c) => ({ ...c, oculta: jambiyaEscondida(yo, c) || undefined, datos: datosMano(data, e, c), venta: OBJ.estimarVenta(data, e, pid, c), donde: [yo.perdido && c.tipo !== 'especial' ? OBJ.MSJ_PERDIDO_VENDER : OBJ.dondeVender(data, e, pid, c), RET.sirvePara(data, c)].filter(Boolean).join(' ') })) : [],
+    mano: yo ? yo.mano.map((c) => ({ ...c, oculta: jambiyaEscondida(yo, c) || undefined, paraEsclavo: (c.tipo === 'item' && c.ref === 'alfanje' && esclavosDePelea(yo).some((x) => !x.extra?.alfanje)) || undefined, conAlfanje: (c.ref === 'esclavoPelea' && !!c.extra?.alfanje) || undefined, datos: datosMano(data, e, c), venta: OBJ.estimarVenta(data, e, pid, c), donde: [yo.perdido && c.tipo !== 'especial' ? OBJ.MSJ_PERDIDO_VENDER : OBJ.dondeVender(data, e, pid, c), RET.sirvePara(data, c)].filter(Boolean).join(' ') })) : [],
     tienda: OBJ.tienda(data, e, pid),
     misiones: yo ? RET.misionesVista(data, e, pid) : [], retosHechos: yo ? yo.retosHechos : [], encargo: yo?.extra?.encargoAsesinos ? { tipo: yo.extra.encargoAsesinos.tipo, ciudad: yo.extra.encargoAsesinos.ciudad, hasta: yo.extra.encargoAsesinos.hasta } : null,
     mensajes: yo ? yo.mensajes.map((m) => ({ ...m, carta: cartaDatos(data, 'mensaje', m.id) })) : [],

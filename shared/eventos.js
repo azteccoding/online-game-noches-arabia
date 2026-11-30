@@ -5,7 +5,7 @@ import {
   pedir, registrar, ofrecerObjetos, HOOK, eliminar, publicarCarta, cartaDatos, ITEMS,
 marcarBuscado,
 enPartida, devolverBurro, viajePorMar, avisoEscorbuto, esRutaMar, rnd, huidaCuentaViaje, } from './base.js';
-import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco, peleaRayhan } from './pelea.js';
+import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco, peleaRayhan, esclavosLog } from './pelea.js';
 import * as NPC from './npc.js';
 import { burroFueraDeZona, etiquetaBurro, destinosBurro } from './objetos.js';
 
@@ -267,7 +267,7 @@ function zanjSiguiente(data, e, resto) {
   mostrarDados(e, { por: pid, npc: !!j.npc, motivo: 'evento', titulo: `¡A ${j.nombre} lo ataca un esclavo fugitivo!`, boton: 'Ver quién te ataca',
     grupos: [{ etq: `Rebelión de los Zanj: un esclavo fugitivo ataca a ${j.nombre} en ${j.ciudad}. Impar, es un esclavo de pelea; par, uno de carga`, valores: [x] }],
     resumen: [`¡Un esclavo fugitivo ataca a ${j.nombre}! Sale ${x}: es ${A.nom}, ${A.bono ? 'con alfanje y destreza en alfanje' : 'sin armas ni destreza'}. Si lo vence, se lo queda; si pierde, es un ataque a muerte.`] });
-  log(e, `${A.etq} se planta frente a ${j.nombre} en ${j.ciudad} para pelear.`, { pid, peleaNPC: A.figura, etq: A.etq, armaNPC: A.arma });
+  log(e, `${A.etq} se planta frente a ${j.nombre} en ${j.ciudad} para pelear.`, { pid, peleaNPC: A.figura, etq: A.etq, armaNPC: A.arma, ...esclavosLog(e, null, j) });
   peleaRayhan(data, e, { por: null, victima: pid, nLog: e.logN, atacante: A, cont: { fn: 'zanj.sig', args: { resto: sig } } });
 }
 registrar('zanj.sig', (data, e, { resto = [] }) => zanjSiguiente(data, e, resto));
