@@ -4,6 +4,7 @@
 // la izquierda lleva sus dos patas y la derecha las suyas, y cada pata se mueve por su cuenta (cadera y rodilla).
 // Mira hacia +Z (la cabeza de la hoja, a la izquierda, queda delante) y apoya en y = 0.
 import * as THREE from 'three';
+import { LIGERA, aligerar } from './figuras.js';
 
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const paso = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -128,7 +129,7 @@ export function crearModeloPintado(datos, textura, { alto = 1, centroX = null, m
 const cache = {};
 export function texturaPintada(clave) {
   if (!cache[clave]) {
-    const t = new THREE.TextureLoader().load((import.meta.env?.BASE_URL || '/') + 'arte3d/animal-' + clave + '.webp');
+    const t = new THREE.TextureLoader().load((import.meta.env?.BASE_URL || '/') + 'arte3d/animal-' + clave + '.webp', (tx) => { if (LIGERA) { tx.image = aligerar(tx.image); tx.needsUpdate = true; } });
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache[clave] = t;
   }
   return cache[clave];

@@ -131,9 +131,18 @@ export function crearFigura(datos, textura, { alto = ALTO_FIGURA } = {}) {
 }
 
 // Carga la textura de una figura (URL incrustada o normal). Devuelve una promesa.
+// Tablet y teléfono (Jorge, 30 nov: en la tablet la página se ponía toda negra al empezar una pelea): las pinturas de los monitos y
+// de los animales se suben a la tarjeta a la mitad de resolución, una cuarta parte de la memoria de video. Las coordenadas de las
+// pinturas van en fracciones del atlas, así que nada más cambia. En PC (ratón) todo queda igual.
+export const LIGERA = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && !/[?&#]pesada\b/.test(window.location?.href || '');
+export function aligerar(img) {
+  if (!LIGERA || !img?.width) return img;
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width / 2)); c.height = Math.max(1, Math.round(img.height / 2));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c;
+}
 export function cargarTexturaFigura(url, aniso = 8) {
   return new Promise((ok, mal) => {
-    const img = new Image(); img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; ok(t); };
+    const img = new Image(); img.onload = () => { const t = new THREE.Texture(aligerar(img)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; ok(t); };
     img.onerror = () => mal(new Error('No se pudo cargar la figura.')); img.src = url;
   });
 }
