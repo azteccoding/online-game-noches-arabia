@@ -158,7 +158,7 @@ const EFECTOS = {
     if (perderObj(data, e, j, 'OB16')) return 'entrega el Regalo para Masrur y él lo ignora.';
     j.extra.sinPrincipal = true; return 'pierde su acción principal el próximo turno explicando quién es.';
   },
-  EJ13: ({ data, e, j }) => (perderObj(data, e, j, 'OB21') ? (ganar(j, { n: 10 }), 'el posadero se come el Pastel de pistaches: +10 noches.') : `pierde ${N(quitarNoches(j, 5))}.`),
+  EJ13: ({ data, e, j }) => (perderObj(data, e, j, 'OB21') ? (ganar(j, { n: 40 }), 'el posadero se come el Pastel de pistaches: +40 noches.') : `pierde ${N(quitarNoches(j, 5))}.`),
   EJ14: ({ data, e, j }) => (perderObj(data, e, j, 'OB40') ? (ganar(j, { d: 50 }), 'vende su Perfume de rosas al Almotacén: +50 dinares.') : `paga ${cobrar(j, 2)} dinares de multa.`),
   EJ15: ({ e, j }) => { const r = otroEn(e, j, PJ.ruyan); if (r) return `el Sabio Ruyán le da ${pasar(e, jug(e, r), j, 2)} dinares de su haber.`; ganar(j, { n: 5 }); return '+5 noches.'; },
   EJ16: ({ j, p }) => (tieneObj(j, 'OB44') ? (ganar(j, { d: p.aloj || 0 }), `le devuelven lo que pagó de alojamiento (${p.aloj || 0} dinares).`) : SIN),

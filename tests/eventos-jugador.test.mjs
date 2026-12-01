@@ -307,3 +307,16 @@ const leer = (g, pid, carta) => assert.ok(g.act(pid, { t: 'leido', nro: carta.nr
   assert.ok(!e.jugadores[t.pid].mano.some((c) => c.ref === 'camello')); assert.ok(!e.dados || e.dados.motivo !== 'ej:EJ50');
 }
 console.log('eventos-jugador.test.mjs OK');
+
+{
+  // EJ13 (Jorge, 1 dic, solo 3D): con Pastel de pistaches pierdes el pastel y ganas 40 noches (antes 10)
+  const g = partida(['4', '7', '5']); const { e } = g;
+  forzar(e, 'EJ13');
+  const t = turnoQuieto(g, (j) => { j.mano = j.mano.filter((c) => c.ref !== 'OB21'); dar(j, 'OB21'); j.noches = 100; });
+  assert.equal(t.carta?.id, 'EJ13');
+  const j = e.jugadores[t.pid], n0 = j.noches;
+  leer(g, t.pid, t.carta);
+  assert.equal(j.noches, n0 + 40, '+40 noches');
+  assert.ok(!j.mano.some((c) => c.ref === 'OB21'), 'se queda sin pastel');
+  console.log('EJ13 posadero que ronca: 40 noches y pierdes el pastel OK');
+}
