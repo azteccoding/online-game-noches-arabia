@@ -57,8 +57,9 @@ function cargar() {
     console.log('Partida nueva.');
   }
   estado.opciones.azar = 'cripto';                                                   // dados y barajados con azar criptográfico (también en partidas reanudadas)
-  if (estado.mazos) {                                                                // ya no hay cartas de mesa (D18): se quitan de una partida guardada
-    const sinMesa = (o) => { for (const c of Object.keys(o || {})) o[c] = o[c].filter((x) => x.k !== 'm'); };
+  if (estado.mazos) {                                                                // ya no hay cartas de mesa (D18) ni trivias quitadas (CC-25, papel de China): se quitan de una partida guardada
+    const hay = new Set(data.trivias.trivias.map((t) => t.id));
+    const sinMesa = (o) => { for (const c of Object.keys(o || {})) o[c] = o[c].filter((x) => x.k !== 'm' && !(x.k === 't' && !hay.has(x.id))); };
     sinMesa(estado.mazos.cc); sinMesa(estado.mazos.descarte?.cc);
     if (estado.turno?.ccActual?.tipo === 'mesa') { estado.turno.ccActual = null; if (estado.turno.finTrasCC) estado.turno.fin = true; }
   }

@@ -236,6 +236,7 @@ const sinMensaje = (j) => { j.mensajes = []; };
 {
   const g = partida(['4', '7', '5']); const { e, ids } = g; g.listos();
   const j = e.jugadores[ids[0]]; darItem(e, j, 'cimitarra');
+  j.ciudad = 'Damasco';   // en Bagdad las armas no cuentan; antes dependía del evento que saliera con esta semilla
   const atk = bonos(data, e, ids[0], { armas: ['cimitarra'] }, 'atk', null);
   const def = bonos(data, e, ids[0], { armas: ['cimitarra'] }, 'def', null);
   assert.equal(atk.total, 3, 'cimitarra al atacar: +3'); assert.equal(def.total, 3, 'cimitarra al defender: +3');

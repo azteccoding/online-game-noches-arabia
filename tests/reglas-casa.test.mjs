@@ -3974,7 +3974,7 @@ console.log('reglas de la casa OK');
   { const r = g.act(jamil, { t: 'reto', id: 'R55' }); assert.ok(r.ok, r.error); }
 }
 {
-  const g = partida(['3', '7']); assert.ok(g.iniciar().ok);
+  const g = partida(['3', '7'], {}, 6); assert.ok(g.iniciar().ok);   // semilla 6: con la 5, desde que se quitó la CT-25, el evento de la ronda 1 es la cacería del Califa y Anís gasta ahí su disfraz
   const e = g.e, [anis, adi] = g.ids;
   assert.ok(e.jugadores[anis].mano.some((c) => c.ref === 'OB42' && c.tipo === 'objeto'), 'Anís empieza con un Disfraz de mendigo');
   assert.ok(!e.jugadores[anis].extra.idiomas?.length, 'Anís no empieza con idiomas');
@@ -3988,7 +3988,7 @@ console.log('reglas de la casa OK');
 // Zein (Jorge, 19 de noviembre): «Los dados, si viaja a El Cairo le duran 7 turnos. En Andalucía no paga alojamiento».
 {
   const { turnosDados, ZEIN_CAIRO } = await import('../shared/objetos.js');
-  const g = partida(['2', '7']); assert.ok(g.iniciar().ok);
+  const g = partida(['2', '7'], {}, 6); assert.ok(g.iniciar().ok);   // semilla 6: con la 5, desde que se quitó la CT-25 cambia el barajado y el viaje de la prueba ya no llega a El Cairo
   const e = g.e, [z, adi] = g.ids, Z = e.jugadores[z], A = e.jugadores[adi];
   const dados = () => Z.mano.find((c) => c.ref === 'dadosCairo');
   assert.ok(dados(), 'Zein empieza con los Dados del Cairo');

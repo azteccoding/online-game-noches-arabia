@@ -273,22 +273,6 @@
    "premio": 5
   },
   {
-   "id": "CC-25",
-   "n": 25,
-   "ciudad": "Bagdad",
-   "categoria": "Ciencia y saber",
-   "gancho": "Anótalo antes de que se te olvide.",
-   "pregunta": "¿De qué país llegó al mundo islámico la técnica de fabricar papel?",
-   "opciones": [
-    "India",
-    "China",
-    "Grecia"
-   ],
-   "correcta": 1,
-   "nota": "Se fabricaba papel en Bagdad desde finales del siglo VIII; de allí pasó a Al-Ándalus (Xàtiva) y a Europa.",
-   "premio": 5
-  },
-  {
    "id": "CC-26",
    "n": 26,
    "ciudad": "Isfahán",
