@@ -6,7 +6,7 @@ marcarBuscado, viajeTerminaTurno,
 enPartida, cargaExcedida, objDe, CARGA_ITEMS, ITEMS, pesaCarta, burrosEn, esRutaMar, } from './base.js';
 import { atacar, validarAtaque, bonosCombate, conArco } from './pelea.js';
 import { vender, existenciaArma, quitarArma, RECARGO_ARMA, comprar, motivoNoMongol, destinosTransporte, burroDelMercado, VENTA_BURRO_MERCADO } from './objetos.js';
-import { retoNPC, puedeRetoNPC, ciudadesReto, ENTRENAMIENTOS } from './retos.js';
+import { retoNPC, puedeRetoNPC, ciudadesReto, ENTRENAMIENTOS, rayhanNPC, precioRayhan, cestaR24Libre } from './retos.js';
 
 const npcDe = (e) => e.orden.find((id) => e.jugadores[id].npc && !e.jugadores[id].eliminado) || null;
 
@@ -52,6 +52,7 @@ export function turnoNPC(data, e, pid) {
   if (!j || j.eliminado) { if (t) t.fin = true; return; }
   if (t.omitido || j.perdido) { t.fin = true; return; }
   aligerar(data, e, pid);
+  if (j.ciudad === 'Basra' && quiereR24(data, e, pid) && retoNPC(data, e, pid, 'R24')) t.destinoForzado = 'Bagdad';   // y a entregar la cesta
   movimiento(data, e, pid);
   if (j.eliminado) { t.fin = true; return; }
   accionPrincipal(data, e, pid);
@@ -78,6 +79,7 @@ function elegirDestino(data, e, pid) {
   const { dist, prev } = dijkstra(data, e, j, j.ciudad);
   const alcanzables = Object.keys(dist).filter((c) => c !== j.ciudad);
   let destino = null, motivo = '';
+  if (e.turno?.destinoForzado && dist[e.turno.destinoForzado] !== undefined) return { d, destino: e.turno.destinoForzado, motivo: 'lleva la cesta de manzanas de R24', prev };
   // Jorge (26 de noviembre, solo en el 3D): en difícil, «la primera preocupación de Yafar es conseguir armas y destreza para poder
   // robarte o retarte a duelo después». Mientras le falten armas o entrenar con las que trae, va a donde las consigue.
   const meta = dif(e) === 'dificil' ? metaArmas(data, e, pid, dist) : null;
@@ -123,6 +125,8 @@ function retosPosibles(data, e, pid, ciudad) {
 function ciudadReto(data, e, pid) {   // la primera ciudad con un reto que ya pueda pagar (o la destreza que le falta)
   const j = e.jugadores[pid];
   if (!j.destreza && dif(e) !== 'facil' && puedeRetoNPC(data, e, pid, 'R25')) return 'Estambul';
+  if (quiereR24(data, e, pid)) return 'Basra';                          // difícil: R24 con su cesta, para abrir a Rayhán
+  if (victimaRayhanNPC(data, e, pid)) return 'Bagdad';                   // difícil: a contratar a Rayhán
   return ['Bagdad', 'Estambul', 'Andalucía'].find((c) => retosPosibles(data, e, pid, c).length) || null;
 }
 function destrezaNPC(data, e, pid, libre) {   // R25 fuera de su reto de Estambul (normal: con la acción principal; difícil: además, con Firmán)
@@ -228,6 +232,9 @@ export function accionPrincipal(data, e, pid) {   // exportada para las pruebas
   if (!t.principal && !t.bloqueoPrincipal) {
     // difícil: antes que atacar, entrena con sus armas si aquí se puede (Jorge, 26 de noviembre: primero armas y destreza)
     if (dif(e) === 'dificil' && entrenarNPC(data, e, pid)) return cierreTrasReto(data, e, pid);
+    // difícil: en Bagdad, contrata a Rayhán contra quien va por delante (Jorge, 1 de diciembre)
+    const vR = j.ciudad === 'Bagdad' ? victimaRayhanNPC(data, e, pid) : null;
+    if (vR && rayhanNPC(data, e, pid, vR)) return cierreTrasReto(data, e, pid);
     // (a) ataque
     if (e.ronda > data.config.primerosTurnosSinMatar) {
       const objetivos = enCiudad(e, j.ciudad, pid).filter((x) => !e.jugadores[x].npc && !(t.rechazaronNPC || []).includes(x));   // no vuelve a retar a quien le rechazó el duelo
@@ -294,6 +301,20 @@ export function destrezaInicial(e, j) {
   const d = dif(e);
   j.destreza = d === 'dificil';
   j.extra.entrenado = d === 'normal' ? { jambiya: true } : d === 'dificil' ? { arco: true } : {};
+  // Jorge (1 de diciembre): en difícil empieza además con una cesta de manzanas en la mano, para hacer R24 cuando le convenga y así
+  // poder contratar a Rayhán.
+  if (d === 'dificil' && !j.mano.some((c) => c.tipo === 'item' && c.ref === 'cesta')) j.mano.push({ uid: uid(e), tipo: 'item', ref: 'cesta' });
+}
+// ---------------------------------------------------------------- R24 y Rayhán (solo en difícil; Jorge, 1 de diciembre)
+// R24: con su cesta, en Basra, mientras nadie lo haya cumplido (es lo que abre a Rayhán). Lo hace al empezar su turno en Basra y se va
+// directo a Bagdad a entregarla. Rayhán: en Bagdad, si ya se puede, contra el jugador con más noches cuando ese jugador va por delante
+// de él, y solo si le alcanza para el peor dado del precio (no se arriesga a un «no hay trato»).
+const quiereR24 = (data, e, pid) => { const j = e.jugadores[pid]; return dif(e) === 'dificil' && !e.r24Hecho && !e.rayhanMuerto && cestaR24Libre(j) && puedeRetoNPC(data, e, pid, 'R24'); };
+function victimaRayhanNPC(data, e, pid) {
+  const j = e.jugadores[pid];
+  if (dif(e) !== 'dificil' || j.extra.rayhanUsado || e.rayhan || e.rayhanMuerto || !e.r24Hecho || e.ronda <= data.config.primerosTurnosSinMatar || j.dinares < precioRayhan(6)) return null;
+  const v = humanosVivos(e).filter((x) => !e.jugadores[x].sacado).sort((a, b) => e.jugadores[b].noches - e.jugadores[a].noches || e.orden.indexOf(a) - e.orden.indexOf(b))[0];
+  return v && e.jugadores[v].noches > j.noches ? v : null;
 }
 export function entraNPC(data, e) {
   const hv = humanosVivos(e);

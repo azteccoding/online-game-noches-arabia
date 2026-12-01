@@ -1471,7 +1471,7 @@ function abrirRayhan(data, e, pid) {
 }
 T.R68 = { ciudad: 'Bagdad', req: (data, e, pid) => {
   const j = e.jugadores[pid];
-  if (j.npc) return 'Yafar NPC no contrata a Rayhán.';
+  if (j.npc && e.opciones?.dificultad !== 'dificil') return 'Yafar NPC no contrata a Rayhán.';   // en difícil sí (Jorge, 1 de diciembre)
   if (e.rayhanMuerto) return 'Rayhán murió: ya nadie puede contratarlo.';
   if (!e.r24Hecho) return 'Todavía nadie cumple R24 (llevar una cesta de manzanas a Bagdad).';
   if (e.ronda <= data.config.primerosTurnosSinMatar) return 'Nadie puede matar en las 2 primeras rondas.';
@@ -1500,6 +1500,17 @@ registrar('r68.victima', (data, e, args, resp) => {
   log(e, texto, { pid, aviso: true }); anunciar(e, pid, texto, 'rojo');
   anunciarReto(data, e, pid, 'R68', 'curso');
 });
+// Yafar NPC en difícil contrata a Rayhán (Jorge, 1 de diciembre: «así podrá contratar a Rayhán cuando le sea conveniente»; «todos se
+// enteran con alerta en rojo que Yafar contrató a Rayhán»). Mismo camino que un jugador (r68.victima: dado del precio, aviso rojo a
+// toda la mesa); la víctima la elige npc.js.
+export function rayhanNPC(data, e, pid, vid) {
+  if (T.R68.req(data, e, pid) || !victimasRayhan(e, pid).includes(vid)) return false;
+  e.turno.principal = true;
+  log(e, `${e.jugadores[pid].nombre} intenta el reto R68: Contratar a Rayhán.`, { pid });
+  CONT['r68.victima'](data, e, {}, { pid, opcion: vid });
+  return true;
+}
+export const cestaR24Libre = (j) => !!cestaLibre(j);
 function rayhanInicioTurno(data, e, pid) {
   const R = e.rayhan; if (!R || R.por !== pid || R.deuda != null) return;
   const j = e.jugadores[pid]; if (j.turnos <= R.turno) return;

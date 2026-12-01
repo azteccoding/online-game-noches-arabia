@@ -3287,6 +3287,18 @@ console.log('reglas de la casa OK');
   { const { Y } = prep('facil'); assert.ok(!Y.destreza && !Object.keys(Y.extra.entrenado || {}).length, 'fácil: sin destreza'); assert.ok(tieneItem(Y, 'jambiya')); }
   { const { Y } = prep(); assert.ok(!Y.destreza && Y.extra.entrenado?.jambiya && !Y.extra.entrenado?.cimitarra, 'normal: destreza solo en la jambiya'); assert.ok(tieneItem(Y, 'jambiya')); }
   { const { Y } = prep('dificil'); assert.ok(Y.destreza && Y.extra.entrenado?.arco, 'difícil: destreza en todas y en el arco'); assert.ok(tieneItem(Y, 'jambiya')); }
+  // Jorge (1 de diciembre): en difícil empieza con una cesta de manzanas, hace R24 en Basra y contrata a Rayhán (alerta roja a todos)
+  { const { Y } = prep('dificil'); assert.ok(tieneItem(Y, 'cesta'), 'difícil: empieza con su cesta de manzanas'); }
+  { const { Y } = prep(); assert.ok(!tieneItem(Y, 'cesta'), 'normal: sin cesta'); }
+  { const { e, Y } = prep('dificil'); turnoDe(e, 'npc', 'Basra'); Y.ciudad = 'Basra'; Y.dinares = 60; e.turno.fase = 'acciones';
+    NPC.turnoNPC(data, e, 'npc');
+    assert.equal(Y.ciudad, 'Bagdad', 'hace R24 en Basra y se va directo a Bagdad'); assert.ok(e.r24Hecho, 'entrega la cesta: ya se puede contratar a Rayhán'); }
+  { const { e, Y, g } = prep('dificil'); const [a] = g.ids; Y.ciudad = 'Bagdad'; Y.dinares = 100; Y.noches = 50; e.jugadores[a].noches = 400; e.r24Hecho = true;
+    NPC.accionPrincipal(data, e, 'npc');
+    assert.equal(e.rayhan?.por, 'npc', 'contrata a Rayhán'); assert.equal(e.rayhan.victima, a, 'contra quien lleva más noches');
+    assert.ok((e.anuncios || []).some((x) => x.tono === 'rojo' && /contrató a Rayhán/.test(x.texto) && x.para.length === 2), 'todos lo saben, en rojo'); }
+  { const { e, Y, g } = prep(); const [a] = g.ids; Y.ciudad = 'Bagdad'; Y.dinares = 100; Y.noches = 50; e.jugadores[a].noches = 400; e.r24Hecho = true;
+    NPC.accionPrincipal(data, e, 'npc'); assert.ok(!e.rayhan, 'en normal no contrata a Rayhán'); }
   // reto en Bagdad cuando no hay a quién atacar; uno solo en la partida
   { const { e, Y } = prep(); Y.ciudad = 'Bagdad'; Y.dinares = 50;
     NPC.accionPrincipal(data, e, 'npc'); assert.ok(['R5', 'R6'].includes(Y.extra.retosNPC?.Bagdad), 'hace R5 o R6');
