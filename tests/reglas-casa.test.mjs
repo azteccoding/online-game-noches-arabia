@@ -6637,3 +6637,19 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(e.log.some((l) => /derrotó a Yafar/.test(l.texto)));
   console.log('solitario: ganar ya tras derrotar a Yafar OK');
 }
+
+// Jorge (1 dic, solo 3D): la Botella de genio solo se vende en Bagdad (40 dinares, sin impuesto); en otra ciudad el botón sale apagado con el motivo.
+{
+  const g = partida(['4', '7']); assert.ok(g.iniciar().ok);
+  const e = g.e, pid = g.ids[0], j = e.jugadores[pid];
+  turnoDe(e, pid, 'Damasco'); j.ciudad = 'Damasco'; e.turno.fase = 'acciones'; e.mods = {};
+  const bot = { uid: 9802, tipo: 'objeto', ref: 'OB24' }; j.mano.push(bot);
+  const d0 = j.dinares, r = vender(data, e, pid, { uid: 9802 });
+  assert.ok(!r.ok, 'en Damasco no se vende'); assert.equal(j.dinares, d0); assert.ok(j.mano.includes(bot));
+  assert.equal(OBJ.estimarVenta(data, e, pid, bot), null, 'el botón de vender sale apagado');
+  assert.match(OBJ.dondeVender(data, e, pid, bot), /Solo en Bagdad/, 'y dice el motivo');
+  turnoDe(e, pid, 'Bagdad'); j.ciudad = 'Bagdad'; e.turno.fase = 'acciones';
+  assert.equal(OBJ.estimarVenta(data, e, pid, bot), 40);
+  assert.ok(vender(data, e, pid, { uid: 9802 }).ok); assert.equal(j.dinares, d0 + 40, 'en Bagdad, 40 sin impuesto');
+  console.log('botella de genio solo en Bagdad OK');
+}

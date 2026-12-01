@@ -363,7 +363,7 @@
    "valor": 35,
    "duracion": "1 vez",
    "momento": "Tu turno",
-   "efecto": "Un genio menor concede 30 dinares y 15 noches. Se puede vender al banco por 40 dinares (8.1). No sirve para pedir muertes ni Asesinos.",
+   "efecto": "Un genio menor concede 30 dinares y 15 noches. Solo se vende en Bagdad: el banco la compra por 40 dinares (8.1). No sirve para pedir muertes ni Asesinos.",
    "sirvePara": "R34",
    "seConsigueEn": "Solo botín (y R34)",
    "humor": "Pequeño genio, gran factura.",

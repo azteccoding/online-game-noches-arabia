@@ -442,6 +442,8 @@ export function tirar(data, e, pid, a) {
 // Jorge (27 de noviembre): los cálamos de Kufa (que se venden tirando un dado), el pescado y las especias se venden una sola vez por
 // turno; en tu siguiente turno puedes volver a intentarlo.
 export const UNA_VENTA_POR_TURNO = ['buza', 'pescado', 'especias'];
+// Jorge (1 de diciembre, solo 3D): la Botella de genio solo se vende en Bagdad (antes, al banco en cualquier ciudad).
+export const MSJ_BOTELLA_GENIO = 'Solo en Bagdad: el banco la compra por 40 dinares, sin impuesto. O a otro jugador en un trato.';
 const MSJ_UNA_VENTA = 'Ya vendiste de estos en este turno: podrás vender más en tu siguiente turno.';
 const yaVendioEnTurno = (e, pid, c) => !!c && c.tipo === 'item' && UNA_VENTA_POR_TURNO.includes(c.ref) && e.turno?.pid === pid && !!e.turno.ventaUnica?.[c.ref];
 export function vender(data, e, pid, a) {
@@ -474,6 +476,7 @@ function vender0(data, e, pid, a) {
     const o = objDe(data, c.ref);
     texto = o.nombre;
     if (c.ref === 'OB12' && ciudad !== 'Bagdad') return err('La Balanza de mercader solo se vende en Bagdad (o a otro jugador en un trato).');   // Jorge (18 de noviembre)
+    if (c.ref === 'OB24' && ciudad !== 'Bagdad') return err(MSJ_BOTELLA_GENIO);   // Jorge (1 de diciembre, solo 3D)
     if (reventaDe(data, c.ref, ciudad) != null) { precio = reventaDe(data, c.ref, ciudad); sinImp = true; }
     else if (c.ref === 'OB41') { precio = 20; sinImp = true; }                                            // banco: 20
     else if (c.ref === 'OB24' ) { precio = 40; sinImp = true; }                                           // Botella de genio: 40 al banco (R 15.2)
@@ -740,6 +743,7 @@ export function estimarVenta(data, e, pid, c) {
     if (c.tipo === 'objeto') {
       const o = objDe(data, c.ref); let p = o.valor, sin = false;
       if (c.ref === 'OB12' && ciudad !== 'Bagdad') return null;   // la Balanza solo se vende en Bagdad
+      if (c.ref === 'OB24' && ciudad !== 'Bagdad') return null;   // la Botella de genio solo se vende en Bagdad
       if (reventaDe(data, c.ref, ciudad) != null) { p = reventaDe(data, c.ref, ciudad); sin = true; } else if (c.ref === 'OB41') { p = 20; sin = true; } else if (c.ref === 'OB24') { p = 40; sin = true; } else if (MITAD_VENTA.includes(c.ref)) p = Math.floor(o.valor / 2);
       return p > 0 ? p - (sin ? 0 : impuesto(data, e, ciudad, p)) : 0;   // 0: sin precio, se regala
     }
@@ -797,7 +801,7 @@ export function dondeVender(data, e, pid, c) {
     const o = objDe(data, c.ref);
     if (c.ref === 'OB41') return 'El banco la compra por 20 dinares en cualquier ciudad.';
     if (LIBROS_SUBASTA.includes(c.ref)) return `Mejor venta: Bagdad, en subasta (dado par 150, impar 100 cada uno; una sola tirada para todas tus copias). También: ${Object.entries(o.reventa).filter(([k]) => k !== 'Bagdad').map(([k, v]) => `${k} ${v}`).join(', ')}.`;
-    if (c.ref === 'OB24') return 'El banco la compra por 40 dinares en cualquier ciudad.';
+    if (c.ref === 'OB24') return MSJ_BOTELLA_GENIO;
     if (c.ref === 'OB12') return `Solo en Bagdad: te pagan lo mismo que te costó (${o.valor} dinares). O a otro jugador en un trato. Pesa como cualquier objeto.`;
     if (!o?.valor) return 'Nadie la compra: solo sirve para usarla.';
     if (o.reventa) { const [mc, mp] = Object.entries(o.reventa).sort((x, y) => y[1] - x[1])[0]; return `Mejor venta: ${mc} (${mp} dinares, sin impuesto). También: ${lista(o.reventa)}; en las demás ciudades, ${o.valor} menos el impuesto.`; }
