@@ -5932,9 +5932,12 @@ console.log('Sherezada: los dados antes que la muerte OK');
     darItem(e, A, 'cimitarra'); A.destreza = true; darItem(e, B, 'alfanje'); darItem(e, B, 'esclavoPelea'); B.dinares = 40;
     e.ronda = 5; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
     assert.ok(g.act(a, { t: 'atacar', tipo: 'robo', objetivo: b }).ok);
-    while (e.pend) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: (e.pend.opciones.find((o) => o.id === 'luchar') || e.pend.opciones[0]).id });
+    // Jorge (1 dic): contra otro jugador el dueño elige; aquí manda a su esclavo
+    assert.ok(e.pend.opciones.some((o) => o.id === 'esclavo'), 'puede mandar a su esclavo');
+    while (e.pend) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: (e.pend.opciones.find((o) => o.id === 'esclavo') || e.pend.opciones.find((o) => o.id === 'luchar') || e.pend.opciones[0]).id });
     const txt = [e.dados, ...e.colaDados].filter(Boolean).flatMap((d) => [...d.grupos.map((x) => x.etq), ...d.resumen]).join(' ');
     assert.match(txt, /pelea su esclavo/, 'se dice que pelea el esclavo');
+    { const { vista3d } = await import('../shared/vista3d.js'); assert.equal(vista3d(data, e).pelea?.esclavos?.[b], 'sinArmas', 'la animación sabe que pelea su esclavo'); }
     if (B.dinares === 0) {
       vistos.pierde++;
       assert.ok(!B.eliminado && !B.herido, 'el amo sigue vivo y sin herida');
@@ -6652,4 +6655,66 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.equal(OBJ.estimarVenta(data, e, pid, bot), 40);
   assert.ok(vender(data, e, pid, { uid: 9802 }).ok); assert.equal(j.dinares, d0 + 40, 'en Bagdad, 40 sin impuesto');
   console.log('botella de genio solo en Bagdad OK');
+}
+
+// Jorge (1 dic, solo 3D): el esclavo de pelea pelea por ti: contra Yafar NPC u otro NPC, solo; contra otro jugador y en los retos de
+// pelea (Shams al Din), decides tú. El de carga no pelea.
+{
+  const limpiar = (J) => { J.ciudad = 'Damasco'; J.herido = false; J.mano = J.mano.filter((x) => !['alfanje', 'cimitarra', 'jambiya', 'arco', 'OB04', 'OB01', 'OB03', 'OB23', 'OB25', 'K1', 'dadosPersia', 'dadosCairo', 'dadoIbnArabi', 'esclavoPelea', 'esclavoCarga'].includes(x.ref)); };
+  // contra otro jugador: «Defenderme yo» = pelea él en persona
+  {
+    const g = partida(['4', '7', '5'], {}, 3); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+    limpiar(A); limpiar(B); darItem(e, A, 'cimitarra'); A.destreza = true; darItem(e, B, 'esclavoPelea');
+    e.ronda = 5; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+    assert.ok(g.act(a, { t: 'atacar', tipo: 'duelo', objetivo: b }).ok);
+    assert.deepEqual(e.pend.opciones.slice(0, 2).map((o) => o.id), ['luchar', 'esclavo']);
+    assert.ok(g.act(b, { t: 'decidir', id: e.pend.id, opcion: 'luchar' }).ok);
+    assert.equal(e.pelea?.conEsclavo?.[b] ?? false, false, 'pelea él en persona');
+  }
+  // con solo esclavo de carga no hay opción: no pelea
+  {
+    const g = partida(['4', '7', '5'], {}, 4); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+    limpiar(A); limpiar(B); darItem(e, A, 'cimitarra'); A.destreza = true; darItem(e, B, 'esclavoCarga');
+    e.ronda = 5; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+    assert.ok(g.act(a, { t: 'atacar', tipo: 'duelo', objetivo: b }).ok);
+    assert.ok(!e.pend.opciones.some((o) => o.id === 'esclavo'), 'el de carga no pelea');
+  }
+  // contra un NPC que ataca: su esclavo pelea solo, sin preguntar
+  {
+    const g = partida(['4', '7', '5'], {}, 5); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids, A = e.jugadores[a], B = e.jugadores[b];
+    limpiar(A); limpiar(B); darItem(e, A, 'cimitarra'); A.destreza = true; A.npc = true; darItem(e, B, 'esclavoPelea');
+    e.ronda = 5; e.mods = {}; turnoDe(e, a, 'Damasco'); e.turno.fase = 'acciones';
+    assert.ok(atacar(data, e, a, { tipo: 'duelo', objetivo: b }, { npc: true }).ok);
+    assert.ok(!e.pend?.opciones?.some((o) => o.id === 'esclavo'), 'no se pregunta');
+    while (e.pend && e.pelea) g.act(e.pend.para[0], { t: 'decidir', id: e.pend.id, opcion: 'luchar' });
+    const txt = [e.dados, ...e.colaDados].filter(Boolean).flatMap((d) => [...d.grupos.map((x) => x.etq), ...d.resumen]).join(' ');
+    assert.match(txt, /pelea su esclavo/, 'pelea su esclavo');
+    // Patrulla o esposo de Zein: pelea el esclavo; si pierde, muere él y el amo no queda herido
+    let vio = false;
+    for (let k = 0; k < 40 && !vio; k++) {
+      limpiar(B); darItem(e, B, 'esclavoPelea'); e.dados = null; e.colaDados = [];
+      const gana = peleaNPC(data, e, b, { etq: 'Patrulla', dados: 2, bono: 1 });
+      assert.ok(e.ultimaNPC.esclavo);
+      if (!gana) { vio = true; assert.ok(!B.mano.some((x) => x.ref === 'esclavoPelea'), 'murió el esclavo'); const { heridoTrasNPC } = await import('../shared/pelea.js'); assert.equal(heridoTrasNPC(e, B), false); assert.ok(!B.herido); }
+    }
+    assert.ok(vio, 'alguna vez pierde');
+  }
+  // reto R8 (Shams al Din): eliges; si mandas al esclavo, pelea él
+  {
+    const g = partida(['4', '7'], {}, 6); assert.ok(g.iniciar().ok);
+    const e = g.e, [a] = g.ids, A = e.jugadores[a];
+    limpiar(A); A.ciudad = 'El Cairo'; darItem(e, A, 'alfanje'); darItem(e, A, 'esclavoPelea');
+    turnoDe(e, a, 'El Cairo'); e.turno.fase = 'acciones'; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+    assert.ok(g.act(a, { t: 'reto', id: 'R8' }).ok);
+    assert.ok(e.pend && e.pend.opciones.some((o) => o.id === 'esclavo'), 'pregunta quién pelea');
+    assert.ok(g.act(a, { t: 'decidir', id: e.pend.id, opcion: 'esclavo' }).ok);
+    const txt = [e.dados, ...e.colaDados].filter(Boolean).flatMap((d) => [...d.grupos.map((x) => x.etq), ...d.resumen]).join(' ');
+    assert.match(txt, /esclavo de pelea de/, 'pelea el esclavo: ' + txt.slice(0, 200));
+    assert.ok(!A.herido, 'el amo nunca queda herido');
+    assert.equal(e.retoEsclavo, undefined);
+  }
+  console.log('el esclavo de pelea pelea por ti (1 dic) OK');
 }

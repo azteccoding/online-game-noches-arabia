@@ -253,8 +253,8 @@ export function atacar(data, e, pid, a, { npc = false, cont = null } = {}) {
   if (t) t.principal = true;
   const nurHonor = (j.pj === '1' || d.pj === '1') && ['El Cairo', 'Damasco', 'Aleppo'].includes(j.ciudad) && a.tipo === 'duelo';
   const pedirNur = j.pj === '1' && nurHonor ? { dinares: Math.max(0, Math.floor(a.pedirDinares || 0)), noches: Math.max(0, Math.floor(a.pedirNoches || 0)) } : null;
-  const P = e.pelea = { id: ++e.seq, tipo: a.tipo, atk: pid, def: a.objetivo, ciudad: j.ciudad, nur: nurHonor, pedirNur, cont, rondaAnis: false, usa: {}, ayudante: null, cat: null, numeros: [], noRechazable: !!a.noRechazable, mandaEsclavo: !!a.esclavo && nEsclavos(j, 'esclavoPelea') > 0 };
-  log(e, `${j.nombre} ${a.tipo === 'robo' ? 'grita «¡Esto es un asalto!» contra' : a.tipo === 'matar' ? 'ataca a muerte a' : 'desafía a duelo a'} ${d.nombre}.`, { pid, peleaId: P.id, ...esclavosLog(e, P.mandaEsclavo ? j : null, d) });
+  const P = e.pelea = { id: ++e.seq, tipo: a.tipo, atk: pid, def: a.objetivo, ciudad: j.ciudad, nur: nurHonor, pedirNur, cont, rondaAnis: false, usa: {}, ayudante: null, cat: null, numeros: [], noRechazable: !!a.noRechazable, mandaEsclavo: !!a.esclavo && nEsclavos(j, 'esclavoPelea') > 0, defAuto: defensaEsclavoAuto(e, j, d) };
+  log(e, `${j.nombre} ${a.tipo === 'robo' ? 'grita «¡Esto es un asalto!» contra' : a.tipo === 'matar' ? 'ataca a muerte a' : 'desafía a duelo a'} ${d.nombre}.`, { pid, peleaId: P.id, ...esclavosLog(e, P.mandaEsclavo ? j : null, P.defAuto ? d : null) });
   avisoBagdadYafar(data, e, P);
   // Jorge (8 de noviembre): si Yafar (NPC o jugador) asalta o ataca a muerte a Zein o a Zubayda y ella no lleva armas a la vista
   // (un arma escondida no cuenta), Yafar queda Buscado, gane o pierda.
@@ -330,6 +330,8 @@ function seguirAtaque(data, e) {
   const a = { tipo: P.tipo, objetivo: P.def, noRechazable: P.noRechazable }, pedirNur = P.pedirNur;
   if (d.npc) { elegirDefensa(data, e, { opcion: a.tipo === 'duelo' && yafarNPCRechaza(data, e, P.def, P.atk) ? 'rechazar' : 'luchar' }); return ok(); }
   const op = [{ id: 'luchar', texto: 'Defenderme' }];
+  // Jorge (1 de diciembre): contra otro jugador, tú decides si peleas en persona o mandas a tu esclavo de pelea.
+  if (puedeMandarEsclavo(e, P, P.def)) { op[0].texto = 'Defenderme yo'; op.push({ id: 'esclavo', texto: `Mandar a pelear a mi esclavo de pelea (${alfanjeEsclavoSirve(e, d, P.ciudad) ? 'con su alfanje' : 'sin armas'})` }); }
   if (a.tipo === 'robo' && tieneObj(d, 'OB23')) op.push({ id: 'amuleto', texto: 'Usar Amuleto de turquesa (cancela el robo)' });
   if (tieneObj(d, 'OB25')) op.push({ id: 'cortina', texto: 'Usar Cortina de humo (huyes sin pelear)' });   // también de un robo (Jorge, 28 nov, 15:57)
   if (tieneObj(d, 'OB03')) op.push({ id: 'polvo', texto: 'Defenderme con Polvo de pimienta (el atacante resta 2)' });
@@ -339,7 +341,7 @@ function seguirAtaque(data, e) {
     op.push({ id: 'rechazar', texto: `Rechazar el duelo pagando ${costo}${alcanza ? '' : ` — No tienes ${costo}`}`, desactivada: !alcanza });
   }
   pedir(e, { tipo: 'defensa', para: [a.objetivo], titulo: a.tipo === 'robo' ? '¡Te asaltan!' : a.tipo === 'matar' ? '¡Intentan matarte!' : '¡Te desafían a duelo!',
-    texto: `${j.nombre} ${AVISO_ATAQUE[a.tipo]} en ${j.ciudad}. ${enJuego(data, e, a.tipo, j, d, pedirNur)}¿Qué haces?`, opciones: op, porDefecto: 'luchar', cont: { fn: 'pelea.defensa', args: {} } });
+    texto: `${j.nombre} ${AVISO_ATAQUE[a.tipo]} en ${j.ciudad}. ${enJuego(data, e, a.tipo, j, d, pedirNur, !!P.defAuto)}¿Qué haces?`, opciones: op, porDefecto: 'luchar', cont: { fn: 'pelea.defensa', args: {} } });
   return ok();
 }
 // Jorge (19 de noviembre): Yafar NPC en difícil sí puede rechazar un duelo, pagando 20 dinares al retador (en fácil y normal, y Yafar
@@ -362,9 +364,9 @@ export function yafarNPCRechaza(data, e, yafar, retador) {
 }
 // Qué se gana y qué se pierde en cada pelea, para que quien la recibe lo vea claro antes de decidir. Jorge (28 de noviembre): todas
 // las peleas se pelean igual; solo cambian las consecuencias, seas atacante o defensor.
-function enJuego(data, e, tipo, A, D, pedirNur) {
+function enJuego(data, e, tipo, A, D, pedirNur, auto = true) {
   const mitad = (x) => Math.max(0, Math.floor(x.dinares / 2)), n = data.config.duelo.nochesPerdedor;
-  const esc = nEsclavos(D, 'esclavoPelea') ? ' Tu esclavo de pelea pelea en tu lugar: si pierde, muere él, no tú (ni quedas herido), pero pagas lo demás.' : '';
+  const esc = !nEsclavos(D, 'esclavoPelea') ? '' : auto ? ' Tu esclavo de pelea pelea en tu lugar: si pierde, muere él, no tú (ni quedas herido), pero pagas lo demás.' : ' Puedes defenderte tú o mandar a pelear a tu esclavo de pelea: si él pierde, muere él, no tú (ni quedas herido), pero pagas lo demás.';
   if (tipo === 'duelo') {
     const rechazo = pedirNur ? `${pedirNur.dinares} dinares y ${pedirNur.noches} noches` : `${data.config.duelo.rechazo} dinares`;
     return `Si ganas recibes ${mitad(A)} dinares y ${Math.min(n, A.noches)} noches de ${A.nombre}; si pierdes entregas ${mitad(D)} dinares y ${Math.min(n, D.noches)} noches. Nadie queda herido; si empatan, nadie gana. Rechazar cuesta ${rechazo}.${esc} `;
@@ -402,6 +404,10 @@ function elegirDefensa(data, e, resp) {
       log(e, `${j.nombre} no gasta su acción principal: ${d.nombre} rechazó el duelo.`, { pid: P.atk });
     }
     return terminarPelea(data, e, { cancelada: true });
+  }
+  if (o === 'esclavo' && puedeMandarEsclavo(e, P, P.def)) {
+    P.defEsclavo = true;
+    log(e, `${d.nombre} manda a pelear a su esclavo de pelea.`, { pid: P.def, peleaId: P.id, escElige: armaEsclavo(e, d) });   // la capa 3D lo lee (vista3d.js)
   }
   if (o === 'polvo') d.extra.usaPolvo = false;
   P.polvo = o === 'polvo';
@@ -744,9 +750,13 @@ function disparo(data, e, tirador, blanco, titulo) {
 // principal en su siguiente turno y queda herido el turno que sigue). En la categoría A no hay golpe de gracia: quien pierde muere.
 // Empate: los dos quedan heridos.
 // Si por quien pierde peleaba su esclavo de pelea, muere el esclavo; el amo no muere ni queda herido, pero paga lo demás.
-// Jorge (30 de noviembre): quien ataca elige en Acciones si pelea él o manda a su esclavo (P.mandaEsclavo); quien se defiende con
-// esclavo de pelea, como siempre, lo pone a pelear en su lugar.
-const marcarEsclavos = (data, e, P) => { P.conEsclavo = Object.fromEntries([P.atk, P.def].filter(Boolean).map((x) => [x, nEsclavos(e.jugadores[x], 'esclavoPelea') > 0 && (x !== P.atk || !!P.mandaEsclavo)])); };
+// Jorge (30 de noviembre): quien ataca elige en Acciones si pelea él o manda a su esclavo (P.mandaEsclavo).
+// Jorge (1 de diciembre): quien se defiende de otro jugador elige si pelea él o su esclavo (P.defEsclavo); si lo ataca Yafar NPC u
+// otro NPC (o si quien se defiende es Yafar NPC), su esclavo de pelea pelea solo, sin preguntar (P.defAuto).
+const marcarEsclavos = (data, e, P) => { P.conEsclavo = Object.fromEntries([P.atk, P.def].filter(Boolean).map((x) => [x, nEsclavos(e.jugadores[x], 'esclavoPelea') > 0 && (x === P.atk ? !!P.mandaEsclavo : P.defAuto !== false || !!P.defEsclavo)])); };
+// Contra un NPC el esclavo pelea solo; contra otro jugador, el dueño decide. defAuto ausente (partidas guardadas a media pelea) = como antes.
+export const defensaEsclavoAuto = (e, A, D) => !!(A?.npc || D?.npc);
+const puedeMandarEsclavo = (e, P, pid) => P.defAuto === false && pid === P.def && nEsclavos(e.jugadores[pid], 'esclavoPelea') > 0;
 const mata = (P, r) => r.margen >= GOLPE_DE_GRACIA;   // también en la categoría A (Jorge, 09:20)
 function textoConsecuencia(e, P, r) {
   if (r.empate) {
@@ -959,18 +969,27 @@ export function luchaLibre(data, e, a, b, titulo = 'Pelea') {
 // npc: {etq, dados=2, bono=0, jambiya=false}. El jugador tira 2 dados + bonos de arma (sin dado de destreza ni +1 por destreza desde el 28 nov). Empate: se repite.
 // npc.figura: el monito que pelea en el 3D (Jorge, 28 de noviembre, BUG5: «no salió el monito del cornudo»); 'CO' = el esposo de Zein.
 // La línea del registro con peleaNPC le dice a la capa 3D quién pelea con quién, y sus dados llevan el mismo número (peleaNPC).
-export function peleaNPC(data, e, pid, npc, { tituloExtra = '' } = {}) {
+// Esclavo de pelea (Jorge, 1 de diciembre): «automáticamente pelea él cuando te ataca Yafar u otro NPC como bandoleros»; en los retos
+// (como combatir a Shams al Din) decides tú si peleas en persona o lo mandas. esclavo: true = lo mandas, false = peleas tú; sin decir
+// (ataque de un NPC) pelea él si lo tienes. Pelea con SU alfanje (+2) o sin armas; lleva tu escudo; no dispara flechas. Si pierde,
+// muere él y tú no quedas herido (heridoTrasNPC), pero pagas lo demás; su alfanje queda a la venta en el Bazar de esa ciudad.
+export function peleaNPC(data, e, pid, npc, { tituloExtra = '', esclavo } = {}) {
+  const J = e.jugadores[pid];
+  const conEsc = nEsclavos(J, 'esclavoPelea') > 0 && (esclavo ?? (e.retoEsclavo?.pid === pid ? e.retoEsclavo.si : true));
+  e.ultimaNPC = { pid, esclavo: conEsc };
   const p = perfil(data, e, pid);
-  const b = bonos(data, e, pid, p, 'def', null, { contraNPC: true });   // su mejor arma y la jambiya aparte
-  const esc = tieneObj(e.jugadores[pid], 'OB04') ? 1 : 0;   // escudo de cuero: al rival −1, siempre (Jorge, 28 nov, 10:16)
-  const n0 = nombre(e, pid);
-  if (npc.figura) log(e, `${npc.etq} se planta frente a ${n0} para pelear.`, { pid, peleaNPC: npc.figura, etq: npc.etq, ...(npc.arma ? { armaNPC: npc.arma } : {}), ...(npc.desde ? { desde: npc.desde } : {}) });
+  const alfE = conEsc && alfanjeEsclavoSirve(e, J);
+  const b = conEsc ? { total: alfE ? BONO.alfanje : 0, partes: alfE ? [`su alfanje +${BONO.alfanje}`] : ['sin armas'], resta: 0 } : bonos(data, e, pid, p, 'def', null, { contraNPC: true });   // su mejor arma y la jambiya aparte
+  const esc = tieneObj(J, 'OB04') ? 1 : 0;   // escudo de cuero: al rival −1, siempre (Jorge, 28 nov, 10:16); si pelea el esclavo, lo lleva él
+  const n0 = conEsc ? `el esclavo de pelea de ${nombre(e, pid)}` : nombre(e, pid), N0 = n0[0].toUpperCase() + n0.slice(1);
+  if (conEsc) log(e, `${nombre(e, pid)} manda a pelear a su esclavo de pelea contra ${npc.etq}${alfE ? ', con su alfanje' : ', sin armas'}.`, { pid });
+  if (npc.figura) log(e, `${npc.etq} se planta frente a ${n0} para pelear.`, { pid, peleaNPC: npc.figura, etq: npc.etq, ...(npc.arma ? { armaNPC: npc.arma } : {}), ...(npc.desde ? { desde: npc.desde } : {}), ...(conEsc ? { escDef: armaEsclavo(e, J) } : {}) });
   const nPelea = npc.figura ? e.logN : null, marca = (d) => { if (d && nPelea) d.peleaNPC = nPelea; return d; };
-  avisoSinFlechas(data, e, pid);
+  if (!conEsc) avisoSinFlechas(data, e, pid);
   // Arco (Jorge, 28 nov, 10:11): con 5 o 6 (4 a 6 con destreza en el arco) el rival pelea con −2; Campeón de Murcia (R51), siempre, sin dado.
-  const maxArco = !!e.jugadores[pid].extra?.arcoMaximo && armasUsables(data, e, e.jugadores[pid], e.jugadores[pid].ciudad).includes('arco');
+  const maxArco = !conEsc && !!J.extra?.arcoMaximo && armasUsables(data, e, J, J.ciudad).includes('arco');
   if (maxArco) { quitarPrimero(e.jugadores[pid], 'item', 'flechas'); log(e, `${n0}, Campeón de Murcia, dispara sin fallar: la flecha acierta y ${npc.etq} pelea con −${ARCO_MENOS}.`, { pid }); }
-  const arco = maxArco ? { acierta: true } : tiroDeArco(data, e, pid);   // el arco dispara antes de la pelea
+  const arco = maxArco ? { acierta: true } : conEsc ? null : tiroDeArco(data, e, pid);   // el arco dispara antes de la pelea (el esclavo no dispara)
   if (arco && !maxArco) marca(mostrarDados(e, { por: pid, motivo: 'pelea', boton: 'Disparar flecha', grupos: [{ etq: `${n0} dispara una flecha a ${npc.etq}: ${textoFlecha(!!e.jugadores[pid].extra?.entrenado?.arco).replace(/; si lleva escudo.*$/, '')}`, valores: [arco.x] }], resumen: [tituloExtra, arco.acierta ? `${n0} dispara su flecha (${arco.x}) y le da: ${npc.etq} pelea con −${ARCO_MENOS}.` : `${n0} dispara su flecha (${arco.x}) y falla.`].filter(Boolean) }));
   // El jugador lanza sus 2 dados con su botón; el NPC lanza solo, a la vista, y entonces sale el desglose.
   let gana = false, usoDado = false, primero = !arco || maxArco;
@@ -980,23 +999,26 @@ export function peleaNPC(data, e, pid, npc, { tituloExtra = '' } = {}) {
     if (npc.jambiya) { jd = dado(e); if (par(jd)) bn += 3; }
     const dest = 0;   // la destreza ya no da punto (Jorge, 28 nov, 15:55)
     const tj = suma(r) + b.total + dest, tn = suma(n) + bn - b.resta;
-    marca(mostrarDados(e, { por: pid, motivo: 'pelea', grupos: [{ etq: `${n0} lanza 2 dados`, valores: r }], resumen: [...(primero && tituloExtra ? [tituloExtra] : []), `${n0} saca ${r.join(' + ')}.`] }));
+    marca(mostrarDados(e, { por: pid, motivo: 'pelea', grupos: [{ etq: `${N0} lanza 2 dados`, valores: r }], resumen: [...(primero && tituloExtra ? [tituloExtra] : []), `${N0} saca ${r.join(' + ')}.`] }));
     primero = false;
     const pj = [`dados ${r.join(' + ')} = ${suma(r)}`, ...b.partes.filter((x) => !/^Polvo/.test(x)), ...(dest ? ['destreza +1'] : [])];
     const pn = [`dados ${n.join(' + ')} = ${suma(n)}`, ...(npc.bono ? [`bono +${npc.bono}`] : []), ...(arco?.acierta ? [`flecha −${ARCO_MENOS}`] : []), ...(esc ? [`tu escudo −${esc}`] : []), ...(jd ? [`jambiya ${par(jd) ? '+3' : '+0'} (dado ${jd})`] : []), ...(b.resta ? [`polvo de pimienta −${b.resta}`] : [])];
-    const res = [`${n0}: ${pj.join(' · ')} → total ${tj}.`, `${npc.etq}: ${pn.join(' · ')} → total ${tn}.`];
+    const res = [`${N0}: ${pj.join(' · ')} → total ${tj}.`, `${npc.etq}: ${pn.join(' · ')} → total ${tn}.`];
     let sigue = false;
     if (tj === tn) { res.push('Empate: se repite.'); sigue = true; }
     else {
       gana = tj > tn;
-      if (!gana && !usoDado && dadoIbnArabi(e, pid)) { usoDado = true; res.push(`${n0} usa el Dado de Ibn Arabi y repite la pelea.`); sigue = true; }
-      else res.push(gana ? `${n0} vence a ${npc.etq}.` : `${npc.etq} vence a ${n0}.`);
+      if (!gana && !usoDado && dadoIbnArabi(e, pid)) { usoDado = true; res.push(`${N0} usa el Dado de Ibn Arabi y repite la pelea.`); sigue = true; }
+      else res.push(gana ? `${N0} vence a ${npc.etq}.` : `${npc.etq} vence a ${n0}.`);
     }
     marca(mostrarDados(e, { por: pid, npc: true, motivo: 'pelea', grupos: [{ etq: npc.etq, valores: [...n, ...(jd ? [jd] : [])] }], resumen: res }));
     if (!sigue) break;
   }
+  if (conEsc && !gana) muereEsclavo(data, e, pid, null);   // lo mató un NPC: su alfanje queda a la venta en esta ciudad
   return gana;
 }
+// Tras perder contra un NPC: quedas herido, salvo que peleara por ti tu esclavo de pelea (murió él; tú pagas lo demás).
+export function heridoTrasNPC(e, j) { if (e.ultimaNPC?.pid === j.id && e.ultimaNPC.esclavo) return false; j.herido = true; return true; }
 
 // ---------------------------------------------------------------- R68: Rayhán, sicario (Jorge, 28 de noviembre, 09:08)
 // «Es una pelea de tipo ataque a muerte; Rayhán, como esclavo, tiene alfanje y destreza en alfanje (no tiene arco ni escudo).»

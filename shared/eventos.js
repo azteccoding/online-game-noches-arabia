@@ -5,7 +5,7 @@ import {
   pedir, registrar, ofrecerObjetos, HOOK, eliminar, publicarCarta, cartaDatos, ITEMS,
 marcarBuscado,
 enPartida, devolverBurro, viajePorMar, avisoEscorbuto, esRutaMar, rnd, huidaCuentaViaje, } from './base.js';
-import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco, peleaRayhan, esclavosLog } from './pelea.js';
+import { luchaLibre, peleaNPC, perfil, armasUsables, tiroDeArco, peleaRayhan, esclavosLog, heridoTrasNPC } from './pelea.js';
 import * as NPC from './npc.js';
 import { burroFueraDeZona, etiquetaBurro, destinosBurro } from './objetos.js';
 
@@ -380,7 +380,7 @@ registrar('ev.salida', (data, e, args, resp) => {
   if (resp.opcion === 'pagar') { j.dinares -= 10; }
   else if (peleaNPC(data, e, pid, { etq: 'Patrulla', dados: 2, bono: 1 }))   // R 17.2: la Patrulla tira 2 dados y suma 1 (Jorge, 27 de noviembre, decisión D07)
   { j.dinares += 20; log(e, `${j.nombre} vence a la Patrulla: +20 dinares.`, { pid }); }
-  else { pagar(data, e, pid, 20); j.herido = true; log(e, `${j.nombre} pierde ante la Patrulla: −20 dinares y herido.`, { pid }); }
+  else { pagar(data, e, pid, 20); const h = heridoTrasNPC(e, j); log(e, `${j.nombre} pierde ante la Patrulla: −20 dinares${h ? ' y herido' : ''}.`, { pid }); }
   if (j.eliminado) return;
   if (salida(data, e, pid, args.args, args.paso)) return;
   HOOK.partir(data, e, pid, args.args);

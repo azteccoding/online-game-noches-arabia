@@ -1,12 +1,12 @@
 // Retos y misiones R1-R41 (R 14), Mensajes de los sheijs (R 18) y carta de Kanmakán (R 15.5).
 // Los retos con varios pasos usan decisiones pendientes (pend) con continuaciones registradas; los plazos cuentan turnos PROPIOS (R 14.1).
-import { huidaCuentaViaje } from './base.js';
+import { huidaCuentaViaje, nEsclavos } from './base.js';
 import {
   ok, err, rnd, dado, dados, suma, par, log, nombre, ciudadDe, objDe, activos, humanosVivos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, pagar, patrimonio,
   publicarCarta, cartaDatos, robar, eliminar, TESOROS, HOOK, esLibro, valorLibro, mostrarDados, consumirObj, info, pedir, registrar, CONT, ofrecerObjetos, devolverObjeto, recortarMano, robarBotin, ITEMS, puedePrincipal, tarifa,
 itemDatos, soloJambiya, MSJ_SOLO_JAMBIYA, puedeEntrenarArma, tieneDestrezaGeneral, darDestreza, ALFOMBRAS, alfombrasEn, moverAlfombras, tieneCarga, limiteCarga, nCarga, viajePorMar, HERIDO_BARCO, deudasDe, deudaDe, contraerDeuda, pagarDeuda, enPartida, devolverPrincipal, alertaRoja, esclavasEnBazar, devolverEsclava, sacarEsclava } from './base.js';
 import * as EJ from './eventosJugador.js';
-import { peleaNPC, perfil, armasUsables, peleaRayhan, esclavosLog } from './pelea.js';
+import { peleaNPC, perfil, armasUsables, peleaRayhan, esclavosLog, heridoTrasNPC } from './pelea.js';
 
 const m1 = (data, id) => data.retos.retos.find((r) => r.id === id);
 
@@ -163,11 +163,29 @@ export function iniciarReto(data, e, pid, a) {
   // (todo lo que sigue tiene un número mayor y el cliente lo pone detrás de la carta).
   if (!j.npc) publicarCarta(e, { ...cartaEnCiudad(cartaDatos(data, 'reto', a.id), d.ciudad, def.ciudades && j.ciudad), causa: true }, pid, [pid]);   // causa: no es consecuencia de los dados
   log(e, `${j.nombre} intenta el reto ${a.id}: ${d.nombre}.`, { pid });
-  const ids = OBJS[a.id];
-  if (ids) ofrecerObjetos(data, e, pid, { ids, max: 2, titulo: `Reto ${a.id}: objetos`, texto: 'Puedes usar hasta 2 objetos (R 15.2). Elige los que quieras usar.', cont: { fn: 'reto.obj', args: { id: a.id } } });
-  else ejecutar(data, e, pid, a.id, []);
+  // Jorge (1 de diciembre): en los retos de pelea (como combatir a Shams al Din) decides si peleas en persona o mandas a tu esclavo de pelea.
+  if (RETOS_PELEA[a.id] && !j.npc && nEsclavos(j, 'esclavoPelea') > 0) {
+    pedir(e, { tipo: 'reto', para: [pid], titulo: `Reto ${a.id}: ¿quién pelea?`, texto: `${RETOS_PELEA[a.id]} ¿Peleas tú o mandas a tu esclavo de pelea (con su alfanje, si se lo diste)? Si él pierde, muere él y tú no quedas herido, pero pagas lo demás.`,
+      opciones: [{ id: 'yo', texto: 'Pelear yo' }, { id: 'esclavo', texto: 'Mandar a mi esclavo de pelea' }], porDefecto: 'yo', cont: { fn: 'reto.quienPelea', args: { id: a.id } } });
+    return ok();
+  }
+  seguirReto(data, e, pid, a.id);
   return ok();
 }
+// Retos donde tú buscas la pelea: aquí eliges quién pelea. En los demás (saqueadores, bandoleros que asaltan la caravana, el esposo
+// de Zein que te sorprende) te atacan, y tu esclavo de pelea pelea solo, como contra cualquier NPC que te ataca.
+const RETOS_PELEA = { R8: 'Vas a combatir a Shams al Din.', R12: 'Vas a pelear con los piratas.', R13: 'Vas a pelear con el gigante.', R32: 'Vas a despejar el paso de los bandoleros.', R36: 'Vas a pelear con el campeón del puerto.' };
+function seguirReto(data, e, pid, id) {
+  const ids = OBJS[id];
+  if (ids) ofrecerObjetos(data, e, pid, { ids, max: 2, titulo: `Reto ${id}: objetos`, texto: 'Puedes usar hasta 2 objetos (R 15.2). Elige los que quieras usar.', cont: { fn: 'reto.obj', args: { id } } });
+  else ejecutar(data, e, pid, id, []);
+}
+registrar('reto.quienPelea', (data, e, args, resp) => {
+  const j = e.jugadores[resp.pid]; if (!j) return;
+  j.extra.esclavoReto = { id: args.id, si: resp.opcion === 'esclavo' };
+  if (resp.opcion === 'esclavo') log(e, `${j.nombre} manda a su esclavo de pelea al reto ${args.id}.`, { pid: resp.pid });
+  seguirReto(data, e, resp.pid, args.id);
+});
 // Yafar NPC (Jorge, 12 de noviembre): hace el reto sin elegir objetos. libre = no gasta su acción principal (destreza en difícil).
 export function retoNPC(data, e, pid, id, { libre = false } = {}) {
   const j = e.jugadores[pid], def = T[id], d = m1(data, id);
@@ -272,7 +290,9 @@ const cerrarReto = (data, e, pid, id, ok) => anunciarReto(data, e, pid, id, ok ?
 function ejecutar(data, e, pid, id, usados) {
   const antesReto = fotoReto(e.jugadores[pid]), saldo0 = fotoSaldo(e.jugadores[pid]), logN0 = e.logN || 0;
   const ctx = nuevoCtx(e, pid, id);
-  { const antes = e.ctxCarta; e.ctxCarta = cartaDatos(data, 'reto', id).titulo; try { T[id].run(data, e, pid, ctx, usados); } finally { e.ctxCarta = antes; } }   // contexto de las tiradas del reto
+  const elige = e.jugadores[pid].extra?.esclavoReto; delete e.jugadores[pid].extra?.esclavoReto;
+  if (RETOS_PELEA[id] && !e.jugadores[pid].npc) e.retoEsclavo = { pid, si: elige?.id === id && !!elige.si };   // peleaNPC lo lee; sin esto, pelea el esclavo si lo hay
+  { const antes = e.ctxCarta; e.ctxCarta = cartaDatos(data, 'reto', id).titulo; try { T[id].run(data, e, pid, ctx, usados); } finally { e.ctxCarta = antes; delete e.retoEsclavo; } }   // contexto de las tiradas del reto
   if (ctx.fallo && REINTENTABLES.includes(id)) {
     const j = e.jugadores[pid], ciudad = m1(data, id).ciudad;
     j.retosHechos = j.retosHechos.filter((r) => r !== id);
@@ -547,7 +567,7 @@ T.R8 = { ciudad: 'El Cairo', req: (data, e, pid) => (tieneArma(data, e, e.jugado
   const gana = peleaNPC(data, e, pid, { etq: 'Shams al Din', dados: 2, bono: 1 + bonoCim(data) + 1 });
   // Jorge (10 de noviembre): gana 50 dinares y 20 noches (antes 100 y 30); si pierde, pierde 15 noches y queda herido (ya no paga 20)
   if (gana) premio(data, e, pid, { dinares: 50, noches: 20 }, `${j.nombre} vence a Shams al Din:`);
-  else { ctx.resultado = 'fallo'; j.noches -= 15; j.herido = true; log(e, `${j.nombre} pierde ante Shams al Din: pierde 15 noches y queda herido.`, { pid }); }
+  else { ctx.resultado = 'fallo'; j.noches -= 15; const h = heridoTrasNPC(e, j); log(e, `${j.nombre} pierde ante Shams al Din: pierde 15 noches${h ? ' y queda herido' : ''}.`, { pid }); }
 } };
 T.R9 = { ciudad: 'El Cairo', req: (data, e, pid) => (e.jugadores[pid].dinares >= 5 ? null : 'Necesitas 5 dinares para el guía.'), run(data, e, pid, ctx) {
   const j = e.jugadores[pid]; j.dinares -= 5; j.extra.rep ||= {}; j.extra.rep.R9 = true; hacer(e, pid, 'R9');
@@ -564,7 +584,7 @@ T.R9 = { ciudad: 'El Cairo', req: (data, e, pid) => (e.jugadores[pid].dinares >=
 registrar('r9.saqueo', (data, e, args, resp) => {
   const pid = resp.pid, j = e.jugadores[pid];
   if (resp.opcion === 'pagar') { pagar(data, e, pid, 15); return cerrarReto(data, e, pid, 'R9', false); }
-  if (!peleaNPC(data, e, pid, { etq: 'Saqueadores', dados: 2 })) { pagar(data, e, pid, 15); j.herido = true; log(e, `${j.nombre} pierde la pelea y paga 15 dinares.`, { pid }); }
+  if (!peleaNPC(data, e, pid, { etq: 'Saqueadores', dados: 2 })) { pagar(data, e, pid, 15); heridoTrasNPC(e, j); log(e, `${j.nombre} pierde la pelea y paga 15 dinares.`, { pid }); }
   cerrarReto(data, e, pid, 'R9', false);   // aun venciendo a los saqueadores, no hay cofre
 });
 registrar('r9.mapa', (data, e, args, resp) => { darItem(e, e.jugadores[resp.pid], 'mapa', { tesoro: resp.opcion }); log(e, `${nombre(e, resp.pid)} halla un mapa de tesoro.`, { pid: resp.pid }); });
@@ -590,7 +610,7 @@ T.R12 = { ciudad: 'India', req: (d, e, pid) => (hecho(e.jugadores[pid], 'R11') ?
   const j = e.jugadores[pid]; hacer(e, pid, 'R12');
   // Regla de la casa (noviembre de 2026): noches por la historia, sin multiplicar por ronda.
   if (peleaNPC(data, e, pid, { etq: 'Piratas', dados: 2, bono: 0 })) premio(data, e, pid, { dinares: 120, noches: 60 }, 'Vences a los piratas:');
-  else { ctx.resultado = 'fallo'; pagar(data, e, pid, 60); j.herido = true; j.noches += 20; log(e, `${j.nombre} pierde ante los piratas y queda herido, pero gana 20 noches por la historia.`, { pid }); }
+  else { ctx.resultado = 'fallo'; pagar(data, e, pid, 60); const h = heridoTrasNPC(e, j); j.noches += 20; log(e, `${j.nombre} pierde ante los piratas${h ? ' y queda herido' : ''}, pero gana 20 noches por la historia.`, { pid }); }
   sindbadFin(data, e, pid, ctx); chequeoSindbad(data, e, pid);
 } };
 T.R13 = { ciudad: 'India', req: (d, e, pid) => (hecho(e.jugadores[pid], 'R12') ? null : 'Debes haber completado R12.'), run(data, e, pid, ctx) {
@@ -847,7 +867,7 @@ T.R26 = { ciudad: 'Andalucía', req: (data, e, pid) => (e.jugadores[pid].pj === 
   if (r.salvo || j.pj === '3' || bendito) { premio(data, e, pid, { dinares: j.pj === '3' ? 10 : 25, noches: 20 }, `${j.nombre} pasa la noche con Zein:`); if (!bendito) ctx.say(r.salvo ? 'El esposo no los sorprende.' : 'Anís se escapa por la ventana.'); }
   else {
     ctx.say('El esposo los sorprende.'); ctx.fin(); ctx.grupos = []; ctx.res = [];
-    if (!peleaNPC(data, e, pid, { etq: 'Esposo de Zein', dados: 2, bono: 1, jambiya: true, figura: 'CO' })) { ctx.resultado = 'fallo'; j.noches -= 30; j.herido = true; log(e, `${j.nombre} pierde ante el esposo: pierde 30 noches y queda herido.`, { pid }); }
+    if (!peleaNPC(data, e, pid, { etq: 'Esposo de Zein', dados: 2, bono: 1, jambiya: true, figura: 'CO' })) { ctx.resultado = 'fallo'; j.noches -= 30; const h = heridoTrasNPC(e, j); log(e, `${j.nombre} pierde ante el esposo: pierde 30 noches${h ? ' y queda herido' : ''}.`, { pid }); }
     else premio(data, e, pid, { dinares: 25, noches: 20 }, `${j.nombre} vence al esposo de Zein:`);
   }
 } };
@@ -912,7 +932,7 @@ T.R31 = { ciudad: 'Isfahán', req: (d, e, pid) => (e.jugadores[pid].dinares >= 1
 T.R32 = { ciudad: 'Aleppo', req: (data, e, pid) => (tieneArma(data, e, e.jugadores[pid]) ? null : 'Necesitas un arma.'), run(data, e, pid, ctx) {
   const j = e.jugadores[pid]; hacer(e, pid, 'R32');
   if (peleaNPC(data, e, pid, { etq: 'Bandoleros', dados: 2, bono: 2 })) { premio(data, e, pid, { dinares: 40, noches: 10 }, `${j.nombre} despeja el paso:`); robarBotin(data, e, pid); }
-  else { pagar(data, e, pid, 20); j.herido = true; log(e, `${j.nombre} pierde ante los bandoleros.`, { pid }); ctx.fallo = true; }
+  else { pagar(data, e, pid, 20); heridoTrasNPC(e, j); log(e, `${j.nombre} pierde ante los bandoleros.`, { pid }); ctx.fallo = true; }
 } };
 T.R33 = { ciudad: 'Damasco', run(data, e, pid, ctx, us) {
   const j = e.jugadores[pid]; hacer(e, pid, 'R33');
@@ -945,7 +965,7 @@ T.R36 = { ciudad: 'Basra', req: (data, e, pid) => { const j = e.jugadores[pid]; 
   const j = e.jugadores[pid]; j.dinares -= 5; hacer(e, pid, 'R36');
   if (peleaNPC(data, e, pid, { etq: 'Campeón del puerto', dados: 2, bono: 2 }))   // el escudo, como en toda pelea: al rival −1, siempre (Jorge, 28 nov, 10:16)
    { premio(data, e, pid, { dinares: 50, noches: 15 }, `${j.nombre} vence al campeón del puerto:`); robarBotin(data, e, pid); }
-  else { pagar(data, e, pid, 15); j.herido = true; log(e, `${j.nombre} cae ante el campeón del puerto.`, { pid }); ctx.fallo = true; }
+  else { pagar(data, e, pid, 15); heridoTrasNPC(e, j); log(e, `${j.nombre} cae ante el campeón del puerto.`, { pid }); ctx.fallo = true; }
 } };
 T.R37 = { ciudad: 'El Cairo', req: (data, e, pid) => { const j = e.jugadores[pid]; return j.dinares >= 10 || tieneObj(j, 'OB30') ? null : 'Cuesta 10 dinares.'; }, run(data, e, pid, ctx, us) {
   const j = e.jugadores[pid]; hacer(e, pid, 'R37');

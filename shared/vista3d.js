@@ -44,6 +44,8 @@ export function vista3d(data, e) {
     if (!l.pid) continue;
     const medio = medioDeViaje(l.texto); if (medio) viajes[l.pid] = { n: l.n, medio };
     const pl = peleaDeLinea(e, l); if (pl) { pelea = pl; if (pl.id) porId[pl.id] = pl; if (pl.figura) porN[pl.n] = pl; }
+    // Jorge (1 de diciembre): quien se defiende de otro jugador elige después si manda a su esclavo de pelea (pelea.js elegirDefensa)
+    else if (l.escElige && l.peleaId && porId[l.peleaId]) porId[l.peleaId].esclavos[l.pid] = l.escElige;
     const laud = laudDeLinea(l); if (laud) lauds[l.pid] = laud; else if (RE_CALLARON.test(l.texto || '')) callados[l.pid] = l.n;
     if (RE_ASESINADO.test(l.texto || '')) asesinados[l.pid] = l.n;
   }
