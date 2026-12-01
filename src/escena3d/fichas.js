@@ -305,7 +305,8 @@ export function crearFichas({ escena, tablero, mats, personajes, recursos, tex, 
     let f = porId(j.id); const nuevo = !f;
     if (nuevo) f = crear(j); else Object.assign(f.jugador, j);
     const pid = j.personaje ?? f.pid;
-    let p = f.lista; if (pid !== f.pid) p = vestir(f, pid);
+    let p = f.lista;
+    if (pid !== f.pid) { try { p = vestir(f, pid); } catch (err) { if (nuevo) quitar(f); throw err; } }   // sin figura no queda una ficha a medias (sin ciudad) que rompa lo demás
     if (j.arma !== undefined) f.arma = j.arma || ''; else if (nuevo) f.arma = f.pj.arma || '';
     if (j.escudo !== undefined) { f.conEscudo = !!j.escudo; Promise.resolve(p).then(() => ponerEscudo(f), () => {}); }
     if (j.turno !== undefined) f.turno = !!j.turno;

@@ -39,10 +39,11 @@ export function vista3d(data, e) {
   const viajes = {}, lauds = {}, callados = {}, asesinados = {};
   let pelea = null;
   const porId = {};   // peleas por su número: con dos parejas en el torneo del Califa, se anima la de los dados que van
+  const porN = {};    // peleas contra un NPC con monito, por su línea (sus dados llevan peleaNPC = ese número)
   for (const l of e.log || []) {
     if (!l.pid) continue;
     const medio = medioDeViaje(l.texto); if (medio) viajes[l.pid] = { n: l.n, medio };
-    const pl = peleaDeLinea(e, l); if (pl) { pelea = pl; if (pl.id) porId[pl.id] = pl; }
+    const pl = peleaDeLinea(e, l); if (pl) { pelea = pl; if (pl.id) porId[pl.id] = pl; if (pl.figura) porN[pl.n] = pl; }
     const laud = laudDeLinea(l); if (laud) lauds[l.pid] = laud; else if (RE_CALLARON.test(l.texto || '')) callados[l.pid] = l.n;
     if (RE_ASESINADO.test(l.texto || '')) asesinados[l.pid] = l.n;
   }
@@ -71,8 +72,16 @@ export function vista3d(data, e) {
   }
   // viva: la pelea sigue abierta (falta que el retado decida, o faltan dados). La animación empieza con los primeros dados de la pelea.
   const idDados = e.dados?.pelea || (e.colaDados || []).find((d) => d?.pelea)?.pelea;
-  if (idDados && porId[idDados]) pelea = porId[idDados];
+  // Jorge (1 de diciembre): «un esclavo fugitivo nos atacó a ambos… nunca salió la animación de las peleas». Con dos peleas contra NPC
+  // seguidas (Rebelión de los Zanj: una por jugador), todos sus dados ya están en la cola y la última línea es la del segundo: se anima
+  // la pelea de los dados que van en la mesa, no la última del registro.
+  const vaNPC = e.dados ? e.dados.peleaNPC : !idDados && (e.colaDados || []).find((d) => d?.peleaNPC)?.peleaNPC;
+  if (vaNPC && porN[vaNPC]) pelea = porN[vaNPC];
+  else if (idDados && porId[idDados]) pelea = porId[idDados];
   if (pelea) pelea.viva = !!e.pelea && e.pelea.atk === pelea.atk && e.pelea.def === pelea.def;
+  // Ataque de un NPC (Rayhán, esclavo fugitivo de los Zanj) que espera tu decisión antes de sus dados (Di tu número): sigue abierta.
+  // Sin esto la mesa la daba por terminada sin pelear y ya no se formaban (Jorge, 1 de diciembre).
+  if (pelea?.figura && e.peleaRayhan?.nLog === pelea.n) pelea.viva = true;
   // Pelea contra un NPC con monito (el esposo de Zein): activa mientras queden sus dados en la mesa; mientras tanto su monito está en el tablero.
   // Jorge (30 nov, Rebelión de los Zanj): el monito sale cuando llegan a la mesa los dados de SU pelea, no antes. Si antes va otro
   // dado (el que dice qué esclavo fugitivo te tocó), primero se tira y se cierra ése, y solo entonces aparece el esclavo.

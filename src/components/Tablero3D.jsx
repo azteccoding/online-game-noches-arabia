@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { DATA, tablero, pjDe } from '../game/data.js';
 import { crearEscena } from '../escena3d/index.js';
-import { ponerEscena, escenaActual, enCola, viajeDe, quietos, dadosDePelea, armaDePelea, esperarAsesinos } from '../game/escena3d.js';
+import { ponerEscena, escenaActual, enCola, viajeDe, quietos, dadosDePelea, armaDePelea, esperarAsesinos, avisarFormacion } from '../game/escena3d.js';
 import { marcarIfrit, avisar, useJuego } from '../game/store.js';
 import { SONIDOS } from '../escena3d/banco/sonidos.js';
 import { leerAjusteSonido, guardarAjusteSonido } from '../game/sonidos3d.js';
@@ -12,7 +12,8 @@ import '../styles/tablero3d.css';
 // servidor y le pide a la escena la animación que le corresponde (viajes, peleas, cambio de ronda, ifrit, ciudades en llamas).
 const COLORES_PJ = { 1: '#b3202a', 2: '#2a8a8a', 3: '#5a5fc0', 4: '#3d7a4a', 5: '#22407f', 6: '#8e2a5c', 7: '#d08a1e', B: '#1f2a5c' };
 const DISTANCIA_INICIO = 16;   // la cámara empieza cerca de tu personaje, no en la vista de toda la mesa
-const IFRIT_MAX_MS = 9000;   // si la animación no terminara, la carta del genio sale igual
+const IFRIT_MAX_MS = 9000;
+const SIN_CARTA_MS = 400;   // tiempo sin carta en fila para dar por hecho que unos dados nuevos no traen carta delante   // si la animación no terminara, la carta del genio sale igual
 
 function fichasDe(jugadores, e3d, turnoPid, conRival = true) {
   // Jorge (28 de noviembre, BUG5): el esposo de Zein (Ira del cornudo, la Giralda) sale en el tablero mientras duran los dados de su
@@ -47,8 +48,18 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   // El monito de un NPC que pelea (el esposo de Zein) no sale mientras quede una carta en fila sin cerrar; ya en el tablero, se queda
   // hasta que acabe su pelea aunque llegue otra carta.
   const hayCola = useJuego((x) => x.cartaPorLeer != null || x.cartaEnPantalla != null);
+  // Jorge (1 de diciembre): con la Ira del cornudo, el esposo salía y se formaba ANTES de la carta. Los dados y la carta llegan juntos,
+  // pero la carta entra a la fila de lectura un instante después (ModalCarta la encola en su efecto): en ese primer momento la fila
+  // parecía vacía. Por eso unos dados nuevos solo cuentan como «sin carta delante» tras un momento sin ninguna carta en fila.
+  const [dadosListos, setDadosListos] = useState(0);
+  useEffect(() => {
+    if (!dados?.id || hayCola) return undefined;
+    const t = setTimeout(() => setDadosListos(dados.id), SIN_CARTA_MS);
+    return () => clearTimeout(t);
+  }, [dados?.id, hayCola]);
+  const sinCarta = !hayCola && !!dados?.id && dadosListos === dados.id;
   const rivalVisto = useRef(0), nPelea = e3d?.pelea?.figura && e3d.pelea.activa ? e3d.pelea.n : 0;
-  if (nPelea && !hayCola) rivalVisto.current = nPelea;
+  if (nPelea && sinCarta) rivalVisto.current = nPelea;
   const conRival = !!nPelea && rivalVisto.current === nPelea;
   const esperaMuerte = hayCola || (!!dados && !dados.cerrados?.includes(miId));
 
@@ -160,13 +171,14 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
     if (!lista) return;
     if (!dados && (!P || !P.viva)) enCola((e) => e.deshacerPelea?.());          // por si quedaron formados (no hace nada si ya pelearon)
     if (!P || P.n <= peleaHecha.current) return;
-    if (hayCola) return;   // carta → cerrarla → animación (Jorge, 30 nov, Torneo del Califa): con una carta en fila no se forman
     if (!dadoPelea) { if (!P.viva && !dados) peleaHecha.current = P.n; return; }                  // terminó sin pelear
+    if (!sinCarta) return;   // carta → cerrarla → animación (Jorge, 30 nov, Torneo del Califa): con una carta en fila no se forman
     if (!dadosDePelea(dados, P)) return;                                         // dados de otra pelea (BUG5): no se anima esta
     peleaHecha.current = P.n;
     const arma = (id) => armaDePelea(e3d, P, id), esclavo = (id) => P.esclavos?.[id] || '';      // si pelea su esclavo, en la animación pelea él y no su amo (30 nov)
     enCola(async (e) => { await quietos(P.atk, P.def); return e.formarPelea(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) }); });
-  }, [lista, P?.n, P?.viva, dadoPelea, dados?.id, hayCola]);   // eslint-disable-line react-hooks/exhaustive-deps
+    avisarFormacion(P.n);   // ya está en la cola: los dados de la pelea (Dados.jsx) van detrás
+  }, [lista, P?.n, P?.viva, dadoPelea, dados?.id, sinCarta]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lista) escenaActual()?.ponerFichaPropia?.(miId); }, [lista, miId]);   // solo tu monito gira
 
   // --- Ifrit: el genio sale de la lámpara junto al jugador; su carta se presenta cuando ya está fuera, y al elegir se esconde

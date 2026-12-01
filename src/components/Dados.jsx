@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { enviar, useJuego } from '../game/store.js';
 import { ACCIONES } from '../game/protocol.js';
 import { cartaDelMotivo } from '../game/orden.js';
-import { escenaActual, enCola, quietos, dadosDePelea, armaDePelea, soltarAsesinos } from '../game/escena3d.js';
+import { escenaActual, enCola, quietos, dadosDePelea, armaDePelea, soltarAsesinos, esperarFormacion } from '../game/escena3d.js';
 
 // Dados rojos con puntos blancos, 100 % SVG (caras) sobre un cubo CSS 3D. El servidor decide los valores; el cliente solo anima.
 // Todos los clientes ven los mismos dados; cualquiera puede cerrar el resultado y entonces desaparecen para todos (estado.dados = null).
@@ -118,15 +118,20 @@ export default function Dados({ s }) {
       const P = s.e3d?.pelea;
       const flecha = d.boton === 'Disparar flecha' && dadosDePelea(d, P) ? { de: d.por, a: d.por === P.atk ? P.def : P.atk, acierta: /^¡Le da!/.test(d.resumen?.[0] || '') } : null;
       // El choque de armas va después de la última tirada de la pelea (Jorge, 23 de noviembre), y solo entonces sale el conteo.
-      const choque = !flecha && P && !P.viva && (d.pelea ? !s.enColaPelea : !s.enCola) && ['pelea', 'categoria'].includes(d.motivo) && dadosDePelea(d, P);
+      const choque = !flecha && P && !P.viva && (d.pelea || d.peleaNPC ? !s.enColaPelea : !s.enCola) && ['pelea', 'categoria'].includes(d.motivo) && dadosDePelea(d, P);
       const reloj = setTimeout(() => { if (vivo) setEn3d(false); }, total + (flecha || choque || asesinos ? 16000 : 9000));   // por si la animación no avisara
-      enCola(async (e) => { if (!vivo) { if (asesinos) soltarAsesinos(asesinos); return; } await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
+      // Los dados de una pelea esperan a que el tablero haya pedido formarlos frente a frente (Tablero3D avisa; tope 2.5 s): si no,
+      // rodaban antes de que el rival llegara a su sitio (Jorge, 1 de diciembre, la Ira del cornudo).
+      const deFormacion = !!P && dadosDePelea(d, P);
+      let relojF = 0;
+      const arrancar = () => enCola(async (e) => { if (!vivo) { if (asesinos) soltarAsesinos(asesinos); return; } await e.lanzarDados({ grupos: gs });   // si estos dados ya se cerraron mientras esperaban su turno en la cola, no se animan tarde
         if (flecha) await Promise.resolve(e.dispararFlecha(flecha.de, flecha.a, { acierta: flecha.acierta })).catch(() => {});
         if (choque) { const arma = (id) => armaDePelea(s.e3d, P, id), esclavo = (id) => P.esclavos?.[id] || ''; await Promise.resolve(e.pelear(P.atk, P.def, { armaAtacante: arma(P.atk), armaDefensor: arma(P.def), esclavoAtacante: esclavo(P.atk), esclavoDefensor: esclavo(P.def) })).catch(() => {}); }
         // los Asesinos (Jorge, 28 de noviembre): tres sombras acuchillan a la víctima y cae muerta; el conteo sale después
         if (asesinos) { await Promise.resolve(e.ataqueAsesinos(asesinos)).catch(() => {}); soltarAsesinos(asesinos); } })
         .then(() => { if (vivo) { clearTimeout(reloj); setEn3d(false); } }, () => { if (asesinos) soltarAsesinos(asesinos); });
-      return () => { vivo = false; clearTimeout(reloj); };
+      if (deFormacion) { relojF = 1; esperarFormacion(P.n).then(() => { if (!relojF) return; relojF = 0; arrancar(); }); } else arrancar();
+      return () => { vivo = false; clearTimeout(reloj); if (relojF) { relojF = 0; if (asesinos) soltarAsesinos(asesinos); } };
     }
     if (asesinos) soltarAsesinos(asesinos);      // sin tablero 3D a la vista: nada que animar
     const ts = [];

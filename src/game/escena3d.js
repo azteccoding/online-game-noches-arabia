@@ -43,3 +43,10 @@ const asesinatos = {};
 const diferido = (id) => (asesinatos[id] ||= (() => { let ok; const p = new Promise((r) => { ok = r; }); p.ok = ok; return p; })());
 export const esperarAsesinos = (id, topeMs = 120000) => Promise.race([diferido(id), new Promise((r) => setTimeout(r, topeMs))]).then(() => { delete asesinatos[id]; });
 export function soltarAsesinos(id) { diferido(id).ok(); }
+
+// Formación de una pelea (Jorge, 1 de diciembre): los primeros dados de una pelea esperan a que el tablero haya pedido formar a los dos
+// frente a frente (así la cola de animaciones los pone en ese orden). Con tope: si no se forma (no hay tablero, otra pelea), ruedan igual.
+const formaciones = {};
+const prometida = (n) => (formaciones[n] ||= (() => { let ok; const p = new Promise((r) => { ok = r; }); p.ok = ok; return p; })());
+export const esperarFormacion = (n, topeMs = 2500) => Promise.race([prometida(n), new Promise((r) => setTimeout(r, topeMs))]);
+export function avisarFormacion(n) { prometida(n).ok(); }

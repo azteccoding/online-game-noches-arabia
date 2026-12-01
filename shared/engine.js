@@ -1296,6 +1296,18 @@ export function sacarCuento(data, e, pid, clave) {
 }
 
 export const CRP_RUYAN = 5;
+// Quedan en la cola más dados de la pelea que va en la mesa (entre fichas: pelea; contra un NPC con monito: peleaNPC). El choque de armas
+// sale tras el último dado de SU pelea aunque detrás vengan dados de otra (Jorge, 1 de diciembre: Zanj y el esposo de Zein).
+// Hay quien (conectado y con cliente que avisa lo leído) no ha cerrado una carta que salió antes que estos dados. Tope de 5 minutos por
+// carta (por si un cliente nunca avisa); el minuto de cartasSinCerrar (npc.js) se quedaba corto con varias cartas en fila.
+const ESPERA_CARTA_DADOS_MS = 300000;
+function cartaAntesDeDados(e, d) {
+  return humanosVivos(e).some((id) => {
+    const j = e.jugadores[id], hasta = j.extra?.leidoHasta; if (j.conectado !== true || hasta == null) return false;
+    return (e.historial || []).some((h) => h.nro > hasta && h.nro < d.id && (!h.para || h.para.includes(id)) && e.ahora - h.t < ESPERA_CARTA_DADOS_MS);
+  });
+}
+export const mismaPeleaEnCola = (e) => { const d = e.dados; if (!d) return false; const k = d.pelea ? 'pelea' : d.peleaNPC ? 'peleaNPC' : null; return !!k && (e.colaDados || []).some((x) => x?.[k] === d[k]); };
 export const RODAR_NPC_MS = 3000;   // lo que tarda en rodar cada fila de dados en la mesa 3D (Dados.jsx, RUEDA_3D_MS)
 export const dadosDeNPC = (e, d) => !!(d && d.motivo === 'npc:Yafar' && !d.alerta);   // ingreso, movimiento, decisión y CC de Yafar NPC (las peleas sí tienen ventana)
 function responderCC(data, e, pid, a) {
@@ -1691,7 +1703,7 @@ export function vista(data, e, pid) {
     v: e.v, codigo: e.codigo, yo: pid, fase: e.fase, ronda: e.ronda, ahora: e.ahora, host: e.host, soyHost: esAnf, hostConectado: e.jugadores[e.host]?.conectado ?? false,
     armasCiudades: e.fase === 'juego' ? Object.fromEntries(data.ciudades.ciudades.map((c) => [c.id, OBJ.armasEnCiudad(data, e, c.id)])) : null, armasBagdad: !!e.mods?.armasBagdad,   // ficha de ciudad (Jorge, 12 de noviembre)
     quedanCiudades: e.fase === 'juego' ? Object.fromEntries(data.ciudades.ciudades.map((c) => [c.id, OBJ.quedanEnCiudad(data, e, c.id)])) : null,   // lo que se quedó en cada ciudad: animales, esclavos y esclavas (Jorge, 28 de noviembre)
-    orden: e.orden, mult: e.ronda ? multiplicadorRonda(data, e.ronda, e.orden.length) : 1, jugadores, turno: t, turnoMesa: REA.turnoEnMesa(e), dados: e.dados, enCola: (e.colaDados || []).length, enColaPelea: !!e.dados?.pelea && (e.colaDados || []).some((d) => d?.pelea === e.dados.pelea), anuncios: (e.anuncios || []).filter((x) => x.para.includes(pid)).map(({ id, t, texto, tono, propio }) => ({ id, t, texto, tono, ...(propio ? { propio: true } : {}) })), ultimaCarta: e.ultimaCarta, historial, log: e.log.slice(-80).map(({ t: tt, texto, pid: p2, n, saldo }) => ({ t: tt, texto, pid: p2, n, saldo: saldo ? 1 : undefined })),
+    orden: e.orden, mult: e.ronda ? multiplicadorRonda(data, e.ronda, e.orden.length) : 1, jugadores, turno: t, turnoMesa: REA.turnoEnMesa(e), dados: e.dados, enCola: (e.colaDados || []).length, enColaPelea: mismaPeleaEnCola(e), anuncios: (e.anuncios || []).filter((x) => x.para.includes(pid)).map(({ id, t, texto, tono, propio }) => ({ id, t, texto, tono, ...(propio ? { propio: true } : {}) })), ultimaCarta: e.ultimaCarta, historial, log: e.log.slice(-80).map(({ t: tt, texto, pid: p2, n, saldo }) => ({ t: tt, texto, pid: p2, n, saldo: saldo ? 1 : undefined })),
     votoReinicio: vistaVoto(e, pid), votoLaud: PJ.vistaVotoLaud(e, pid), partidaN: e.partidaN || 1, puedeUnirse: puedeUnirse(e), cuenta: e.cuentaInicio ? Math.max(0, Math.ceil((e.cuentaInicio - e.ahora) / 1000)) : null, faltaInicio: e.fase === 'lobby' ? faltaParaIniciar(e) : [], esperarMas: !!e.esperarMas,
     mansaGenerosa: mansaGenerosaActiva(e) ? { quedan: e.mansaGenerosa.hasta - e.ronda + 1, carta: cartaEspecial(data, 'S2') } : null,
     sabiduria: e.sabiduria && e.ronda <= e.sabiduria.hasta ? { quedan: e.sabiduria.hasta - e.ronda + 1, carta: cartaDatos(data, 'historico', 'H8') } : null,
@@ -1805,6 +1817,10 @@ function tick0(data, e, ahora) {
     else if (ahora >= e.cuentaInicio) { e.cuentaInicio = null; iniciar(data, e); cambio = true; }
     else if (antes !== e.ultimaCuenta) { e.ultimaCuenta = antes; cambio = true; }
   }
+  // Jorge (1 de diciembre): «Yafar peleó con el esposo de Zein pero no vi la animación». Los dados que lanza un NPC (Yafar NPC, el esposo
+  // de Zein) salen ya lanzados y su reloj corría mientras aún leías la carta que los explica (la Ira del cornudo): a los 30 s se cerraban
+  // sin haberse visto. Mientras alguien conectado tenga sin cerrar una carta anterior a estos dados, su reloj no corre.
+  if (e.dados && e.dados.lanzado && cartaAntesDeDados(e, e.dados)) e.dados.t0 = Math.max(e.dados.t0, ahora);
   if (e.dados && e.dados.lanzado && ahora - e.dados.t0 > AUTOCIERRE_DADOS_MS) { siguienteDados(e); cambio = true; }
   // Jorge (8 de noviembre): las tiradas de Yafar NPC no tienen ventana de resultado: se ven rodar y, al terminar, siguen las consecuencias.
   else if (e.dados && e.dados.lanzado && dadosDeNPC(e, e.dados) && ahora - e.dados.t0 > RODAR_NPC_MS * Math.max(1, e.dados.grupos?.length || 1) + 400) { siguienteDados(e); cambio = true; }

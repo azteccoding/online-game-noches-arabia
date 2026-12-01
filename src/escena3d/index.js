@@ -66,6 +66,8 @@ export async function crearEscena(contenedor, { tablero: medidasTablero, ciudade
   // NPC con monito que no son personajes (Jorge, 28 de noviembre): el esposo de Zein pelea en la Ira del cornudo y en la Giralda (R26).
   if (FIGURAS.CO && !PJ.CO) PJ.CO = { id: 'CO', nombre: 'Esposo de Zein', arma: 'jambiya' };
   if (FIGURAS.EP && !PJ.EP) PJ.EP = { id: 'EP', nombre: 'Rayhán', arma: 'alfanje' };      // Rayhán (R68): el monito del esclavo de pelea
+  // Jorge (1 de diciembre): el esclavo fugitivo de carga de la Rebelión de los Zanj pelea con su monito (sin él la pelea no se formaba).
+  if (FIGURAS.EC && !PJ.EC) PJ.EC = { id: 'EC', nombre: 'Esclavo fugitivo de carga', arma: '' };
   const movil = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const menosMovimiento = opciones.menosMovimiento ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const avisar = (txt) => { try { opciones.alProgreso?.(txt); } catch { /* la interfaz es cosa de quien llama */ } };

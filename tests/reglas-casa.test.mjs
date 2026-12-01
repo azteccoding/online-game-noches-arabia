@@ -6260,6 +6260,34 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(vistos.pelea && vistos.carga && vistos.queda, 'salen los dos tipos y alguna vez se queda con él');
   console.log('Rebelión de los Zanj: esclavo fugitivo OK');
 }
+// Jorge (1 de diciembre): «un esclavo fugitivo nos atacó a ambos… nunca salió la animación de las peleas». Con dos atacados, los dados
+// de las dos peleas ya están en la cola: la capa 3D debe animar la pelea de los dados que van en la mesa, y el choque sale tras el
+// último dado de cada pelea aunque detrás vengan los de la otra.
+{
+  const { aplicarHistorico } = await import('../shared/eventos.js');
+  const { mismaPeleaEnCola } = await import('../shared/engine.js');
+  let probadas = 0;
+  for (let k = 1; k < 80 && probadas < 3; k++) {
+    const g = partida(['4', '7']); assert.ok(g.iniciar().ok);
+    const e = g.e, [a, b] = g.ids;
+    for (const id of [a, b]) { const J = e.jugadores[id]; J.ciudad = 'Damasco'; J.herido = false; J.mano = J.mano.filter((x) => !['alfanje', 'cimitarra', 'jambiya', 'arco', 'esclavoPelea', 'esclavoCarga'].includes(x.ref)); darItem(e, J, 'cimitarra'); J.destreza = true; }
+    e.semilla = k * 41; e.dados = null; e.colaDados = []; e.pend = null; e.colaPend = [];
+    aplicarHistorico(data, e, 'H1');
+    const ds = [e.dados, ...e.colaDados].filter(Boolean), ns = [...new Set(ds.filter((d) => d.peleaNPC).map((d) => d.peleaNPC))];
+    if (ns.length < 2) continue;
+    probadas++;
+    for (let i = 0; i < ds.length; i++) {
+      const e2 = { ...e, dados: ds[i], colaDados: ds.slice(i + 1) }, P = vista3d(data, e2).pelea, d = ds[i];
+      if (!d.peleaNPC) continue;
+      assert.equal(P.n, d.peleaNPC, 'se anima la pelea de los dados que van en la mesa');
+      assert.ok(P.activa, 'y su esclavo está en el tablero');
+      const ultimo = !ds.slice(i + 1).some((x) => x.peleaNPC === d.peleaNPC);
+      assert.equal(mismaPeleaEnCola(e2), !ultimo, 'el choque va tras el último dado de SU pelea');
+    }
+  }
+  assert.ok(probadas >= 1, 'dos peleas seguidas de la Rebelión de los Zanj');
+  console.log('Zanj: dos peleas seguidas, cada una con su animación OK');
+}
 
 // Esclavo de pelea con su propio alfanje y elegir quién pelea (Jorge, 30 de noviembre)
 {
