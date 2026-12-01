@@ -265,7 +265,10 @@ export function accionPrincipal(data, e, pid) {   // exportada para las pruebas
   cierre(data, e, pid);
 }
 
-function cierreTrasReto(data, e, pid) { if (e.pend || e.pelea) return; cierre(data, e, pid); }
+// Un aviso que solo informa a otro jugador (p. ej. «El camello del Jorasán», cont base.nada) no espera respuesta del reto: no detiene el cierre;
+// antes Yafar NPC se quedaba con el turno abierto para siempre si ese aviso estaba en pantalla cuando terminaba su reto.
+const soloAviso = (p) => p && p.tipo === 'info' && (!p.cont || p.cont.fn === 'base.nada');
+function cierreTrasReto(data, e, pid) { if ((e.pend && !soloAviso(e.pend)) || e.pelea) return; cierre(data, e, pid); }
 function cierre(data, e, pid) {
   const j = e.jugadores[pid], t = e.turno;
   if (!j || j.eliminado) { if (t) t.fin = true; return; }
