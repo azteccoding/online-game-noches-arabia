@@ -547,5 +547,29 @@
   ],
   "arte": "EJ-caballo-del-cornudo.png",
   "pos": "50% 32%"
+ },
+ {
+  "id": "EJ52",
+  "n": 52,
+  "titulo": "Dulce noche",
+  "ciudades": "Andalucía, Magreb, El Cairo, Estambul, Aleppo, Damasco, Yemen, Bagdad, Isfahán, Samarcanda, India",
+  "texto": [
+   "Te despiertas con antojo de algo dulce, para tu suerte un camellero te lleva en su regazo a Basra y te entrega una noche de pasión (Ganas +1 noche y viajas gratis a Basra)"
+  ],
+  "regla": [],
+  "arte": "EJ-ganas.png",
+  "pos": "50% 45%"
+ },
+ {
+  "id": "EJ53",
+  "n": 53,
+  "titulo": "Motivación para el estudio",
+  "ciudades": "",
+  "texto": [
+   "Haces el ridículo en una mezquita por no saber leer. Te decides a estudiar idiomas. Gana 60 noches si aprendes árabe o persa en 2 rondas o menos (sin contar la actual; además de lo que los retos ya entregan)."
+  ],
+  "regla": [],
+  "arte": "EJ-ganas.png",
+  "pos": "50% 45%"
  }
 ]
