@@ -1,5 +1,5 @@
 // Mazo de eventos de jugador (EJ), solo en el 3D (Jorge, 26 de noviembre de 2026: «Sí, reemplaza los cuentos»).
-// Reemplaza a las Cartas de Cuentos. 51 cartas: 44 de ciudad y 7 del Jorasán (EJ49 a EJ51, Jorge, 28 de noviembre) (src/data/eventosJugador.json, textos de Jorge tal cual).
+// Reemplaza a las Cartas de Cuentos. 53 cartas: 46 de ciudad y 7 del Jorasán (EJ49 a EJ51, Jorge, 28 de noviembre; EJ52 y EJ53, 1 de diciembre) (src/data/eventosJugador.json, textos de Jorge tal cual).
 // Reglas del mazo (decisiones de Jorge del 26 de noviembre):
 // - Sale al terminar tu turno, porque esa noche duermes en una ciudad (Jorge, 28 de noviembre; del 27 al 28 salía al iniciarlo), en
 //   cada turno si no estás perdido en el Jorasán ni en camino; como máximo una por turno (la de R37 cuenta como la de ese turno).
@@ -59,7 +59,9 @@ const robables = (x) => x.mano.filter((c) => !jambiyaEscondida(x, c) && !(c.tipo
 
 // ---------------------------------------------------------------- mazo
 const valeEn = (c, ciudad) => !c.ciudades.length || c.ciudades.includes(ciudad);
-const requisito = (c, j) => c.id !== 'EJ3' || sinArmasNiDestreza(j);   // EJ3: «Requisito no tener destreza en ningún arma ni armas»
+const habla = (j, idioma) => (j.extra?.idiomas || []).includes(idioma);
+const requisito = (c, j) => (c.id !== 'EJ3' || sinArmasNiDestreza(j))   // EJ3: «Requisito no tener destreza en ningún arma ni armas»
+  && (c.id !== 'EJ53' || !(habla(j, 'árabe') && habla(j, 'persa')));      // EJ53: quien ya habla árabe y persa no tiene nada que aprender
 function sacar(data, e, j, jorasan) {
   const m = e.mazos ||= {}; const k = jorasan ? 'ejVistasJor' : 'ejVistas';
   m[k] ||= [];
@@ -87,7 +89,7 @@ function publicar(data, e, j, c, extra) {
   if (!c) return null;
   if (j.extra.ejPend) resolver(data, e, j.id);                                         // no se pierde una carta anterior sin cerrar
   const ent = publicarCarta(e, ejDatos(data, c.id), j.id);
-  j.extra.ejPend = { id: c.id, nro: ent.nro, t: e.ahora, ...extra };
+  j.extra.ejPend = { id: c.id, nro: ent.nro, t: e.ahora, ronda: e.ronda, ...extra };   // ronda: la de cuando salió (EJ53 cuenta desde ahí)
   log(e, `${j.nombre} saca un evento de jugador: «${c.titulo}».`, { pid: j.id });
   return ent;
 }
@@ -268,6 +270,22 @@ const EFECTOS = {
     if (ok) { darAnimal(data, e, j, 'caballo'); return 'se roba un caballo del establo.'; }
     j.extra.sinPrincipal = true; j.herido = true; return 'lo atrapan: pierde su acción principal el próximo turno y queda herido.';
   },
+  // Jorge (1 de diciembre): «Ganas +1 noche y viajas gratis a Basra». No sale en Basra (ciudades). El camellero lo lleva en camello
+  // esa misma noche, al cerrar la carta: el tablero anima el viaje (la línea «viaja de … a Basra en camello», vista3d.js) y lo que
+  // venga después espera a que llegue (useTrasViajes). Sin noches de llegada: la carta solo da 1 noche. Su siguiente turno empieza en Basra.
+  EJ52: ({ e, j }) => {
+    ganar(j, { n: 1 });
+    if (j.ciudad === 'Basra' || j.perdido || j.transito) return '+1 noche.';
+    llevarA(e, j, 'Basra', 'camello');
+    return '+1 noche; el camellero lo lleva gratis a Basra.';
+  },
+  // Jorge (1 de diciembre): «Gana 60 noches si aprendes árabe o persa en 2 rondas o menos (sin contar la actual; además de lo que los
+  // retos ya entregan)». Aprender = terminar las clases de R47 (árabe, Yemen) o R46 (persa, Isfahán) a más tardar en la ronda actual + 2.
+  EJ53: ({ e, j, p }) => {
+    if (habla(j, 'árabe') && habla(j, 'persa')) return 'ya habla árabe y persa: no pasa nada.';
+    const hasta = (p.ronda ?? e.ronda) + 2; j.extra.ejEstudio = { hasta };
+    return `ganará 60 noches si aprende árabe o persa a más tardar en la ronda ${hasta}.`;
+  },
   EJ48: ({ e, j }) => {
     const a = pjEn(e, j, PJ.adi); if (!a) return SIN;
     for (const id of presentes(e, j.ciudad)) ganar(jug(e, id), { n: id === a ? 50 : 10 });
@@ -293,6 +311,14 @@ export function dromedarios(data, e) {
     log(e, `El camello del Jorasán sale con ${j.nombre}: ahora es suyo.`, { pid: j.id, aviso: true });
     if (!j.npc) info(e, j.id, 'El camello del Jorasán', 'Saliste del Jorasán y el camello salió contigo: ahora es tuyo.');
   }
+}
+// EJ52: te llevan a otra ciudad fuera del reparto normal de viajes (gratis, sin noches de llegada); te llevas todo lo tuyo.
+function llevarA(e, j, destino, medio) {
+  const origen = j.ciudad;
+  j.ciudad = destino; j.ciudadPrevia = origen; j.extra.enRumbo = false;
+  if (!j.visitadas.includes(destino)) j.visitadas.push(destino);
+  if (e.turno?.pid === j.id) e.turno.movio = true;
+  log(e, `${j.nombre} viaja de ${origen} a ${destino} en ${medio}.`, { pid: j.id });   // vista3d.js lee esta línea para animarlo en camello
 }
 function alJorasan(e, j) {
   j.perdido = true; j.ciudad = 'Jorasán'; j.transito = null; j.extra.enRumbo = false;
@@ -322,6 +348,11 @@ export function alIniciarTurno(data, e, pid, t) {
     j.extra.ejViuda = null; ganar(j, { d: 80, n: 1 });
     log(e, `Fallece la viuda de los dátiles: ${j.nombre} hereda 80 dinares y 1 noche.`, { pid, aviso: true });
   }
+  const m = j.extra.ejEstudio;
+  if (m && e.ronda > m.hasta) {   // EJ53: se pasó el plazo
+    j.extra.ejEstudio = null;
+    log(e, `A ${j.nombre} se le pasó el plazo de «Motivación para el estudio»: ya no gana las 60 noches.`, { pid });
+  }
   const s = j.extra.ejSalida;
   if (s) {   // EJ39 y EJ44: sales del Jorasán sin tirar
     j.extra.ejSalida = null;
@@ -333,6 +364,16 @@ export function alIniciarTurno(data, e, pid, t) {
     }
   }
 }
+// EJ53: al terminar las clases de un idioma (retos.js finEstudio). La carta del premio va en fila tras la de «Habla …».
+export function alAprenderIdioma(e, j, idioma) {
+  const m = j.extra?.ejEstudio; if (!m) return;
+  j.extra.ejEstudio = null;
+  if (e.ronda > m.hasta) return;
+  ganar(j, { n: EJ53_NOCHES });
+  publicarCarta(e, { id: 'ej53:' + idioma, deck: 'ej', titulo: 'Motivación para el estudio', sub: 'Evento de jugador · cumplido', texto: `Aprendiste ${idioma} a tiempo: ganas ${EJ53_NOCHES} noches, además de lo que te dio el reto.`, arte: 'EJ-ganas' }, j.id, [j.id]);
+  log(e, `${j.nombre} aprende ${idioma} a tiempo («Motivación para el estudio»): +${EJ53_NOCHES} noches.`, { pid: j.id, aviso: true });
+}
+const EJ53_NOCHES = 60;
 export function trasTrivia(e, j, acierto) {   // EJ46: 30 noches por la próxima trivia acertada
   if (!acierto || !j.extra?.ejTrivia30) return;
   j.extra.ejTrivia30 = false; ganar(j, { n: 30 });

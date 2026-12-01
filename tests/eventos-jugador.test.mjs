@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { nuevoJuego, unir, reducir, vista, serializar, restaurar, tick } from '../shared/engine.js';
 import { validarAtaque } from '../shared/pelea.js';
 import { cargarDatos } from '../server/datos.js';
+import { vista3d } from '../shared/vista3d.js';
 
 const data = cargarDatos();
 const EJ = data.ej.cartas;
-assert.equal(EJ.length, 51, '51 cartas (EJ49 a EJ51: Jorge, 28 de noviembre)');
+assert.equal(EJ.length, 53, '53 cartas (EJ49 a EJ51: Jorge, 28 de noviembre; EJ52 y EJ53: 1 de diciembre)');
 assert.equal(EJ.filter((c) => c.jorasan).length, 7, '7 del Jorasán');
 assert.deepEqual(EJ.filter((c) => c.jorasan).map((c) => c.id), ['EJ33', 'EJ34', 'EJ36', 'EJ39', 'EJ40', 'EJ43', 'EJ44']);
 for (const c of EJ) assert.ok(['EJ', 'EJ-pierdes', 'EJ-ganas', 'EJ-jorasan'].includes(c.arte), c.id);
@@ -319,4 +320,63 @@ console.log('eventos-jugador.test.mjs OK');
   assert.equal(j.noches, n0 + 40, '+40 noches');
   assert.ok(!j.mano.some((c) => c.ref === 'OB21'), 'se queda sin pastel');
   console.log('EJ13 posadero que ronca: 40 noches y pierdes el pastel OK');
+}
+
+{
+  // EJ52 «Dulce noche» (Jorge, 1 dic): +1 noche y el camellero te lleva gratis a Basra (en camello, para el 3D), sin noches de llegada
+  const g = partida(['4', '7', '5']); const { e } = g;
+  assert.equal(EJ.find((c) => c.id === 'EJ52').texto[0], 'Te despiertas con antojo de algo dulce, para tu suerte un camellero te lleva en su regazo a Basra y te entrega una noche de pasión (Ganas +1 noche y viajas gratis a Basra)');
+  forzar(e, 'EJ52');
+  const t = turnoQuieto(g, (j) => { j.ciudad = 'Damasco'; j.noches = 100; });
+  assert.equal(t.carta?.id, 'EJ52');
+  const j = e.jugadores[t.pid], d0 = j.dinares;
+  assert.equal(j.ciudad, 'Damasco', 'no se mueve antes de cerrar la carta');
+  leer(g, t.pid, t.carta);
+  assert.equal(j.ciudad, 'Basra'); assert.equal(j.noches, 101, 'solo +1 noche'); assert.equal(j.dinares, d0, 'gratis');
+  assert.ok(j.visitadas.includes('Basra'));
+  assert.equal(vista3d(data, e).jugadores[t.pid].viaje?.medio, 'camello', 'el tablero 3D lo anima en camello');
+  // en Basra no sale
+  forzar(e, 'EJ52');
+  const t2 = turnoQuieto(g, (x) => { x.ciudad = 'Basra'; });
+  assert.notEqual(t2.carta?.id, 'EJ52', 'en Basra no sale');
+  console.log('EJ52 Dulce noche: +1 noche y a Basra en camello OK');
+}
+{
+  // EJ53 «Motivación para el estudio» (Jorge, 1 dic): 60 noches si aprende árabe o persa a más tardar 2 rondas después de la actual
+  const g = partida(['4', '7', '5']); const { e } = g;   // Jamil ya habla persa: le falta el árabe
+  forzar(e, 'EJ53');
+  const t = turnoQuieto(g, (j) => { j.ciudad = 'Damasco'; });
+  assert.equal(t.carta?.id, 'EJ53');
+  const p = t.pid, j = e.jugadores[p], r0 = e.ronda;
+  leer(g, p, t.carta);
+  assert.equal(j.extra.ejEstudio?.hasta, r0 + 2);
+  // estudia árabe y termina en su siguiente turno (ronda r0 + 1): +60 noches, con su carta tras la de «Habla árabe»
+  j.extra.idiomas = (j.extra.idiomas || []).filter((x) => x !== 'árabe');
+  j.extra.estudio = { idioma: 'árabe', ciudad: 'Damasco', desde: j.turnos, hasta: j.turnos + 1 };
+  let n0 = null;
+  for (let k = 0; k < 3; k++) { forzar(e, 'EJ1'); const x = turnoQuieto(g, (q) => { if (q.id === p) n0 = q.noches; }); if (x.pid === p) break; }
+  assert.ok(e.ronda <= r0 + 2);
+  assert.ok(j.extra.idiomas.includes('árabe'));
+  assert.equal(j.noches - n0, 60, '+60 noches');
+  const hs = e.historial.filter((h) => h.quien === p).map((h) => h.id);
+  assert.ok(hs.indexOf('ej53:árabe') > hs.indexOf('habla:árabe'), 'el premio sale después de la carta del idioma');
+  assert.equal(j.extra.ejEstudio, null);
+  // fuera de plazo: no gana nada
+  const g2 = partida(['4', '7', '5']); const e2 = g2.e;
+  forzar(e2, 'EJ53');
+  const t2 = turnoQuieto(g2, (q) => { q.ciudad = 'Damasco'; });
+  leer(g2, t2.pid, t2.carta);
+  const j2 = e2.jugadores[t2.pid]; j2.extra.ejEstudio.hasta = e2.ronda;   // como si ya hubieran pasado las 2 rondas
+  j2.extra.idiomas = (j2.extra.idiomas || []).filter((x) => x !== 'árabe');
+  j2.extra.estudio = { idioma: 'árabe', ciudad: 'Damasco', desde: j2.turnos, hasta: j2.turnos + 1 };
+  let m0 = null;
+  for (let k = 0; k < 3; k++) { forzar(e2, 'EJ1'); const x = turnoQuieto(g2, (q) => { if (q.id === t2.pid) m0 = q.noches; }); if (x.pid === t2.pid) break; }
+  assert.ok(j2.extra.idiomas.includes('árabe'));
+  assert.equal(j2.noches, m0, 'sin las 60 noches');
+  assert.ok(!e2.historial.some((h) => String(h.id).startsWith('ej53:')));
+  // quien ya habla árabe y persa no la saca
+  forzar(e2, 'EJ53');
+  const t3 = turnoQuieto(g2, (q) => { q.extra.idiomas = ['árabe', 'persa']; });
+  assert.notEqual(t3.carta?.id, 'EJ53');
+  console.log('EJ53 Motivación para el estudio: 60 noches en plazo OK');
 }

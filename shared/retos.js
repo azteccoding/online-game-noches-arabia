@@ -5,6 +5,7 @@ import {
   ok, err, rnd, dado, dados, suma, par, log, nombre, ciudadDe, objDe, activos, humanosVivos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, pagar, patrimonio,
   publicarCarta, cartaDatos, robar, eliminar, TESOROS, HOOK, esLibro, valorLibro, mostrarDados, consumirObj, info, pedir, registrar, CONT, ofrecerObjetos, devolverObjeto, recortarMano, robarBotin, ITEMS, puedePrincipal, tarifa,
 itemDatos, soloJambiya, MSJ_SOLO_JAMBIYA, puedeEntrenarArma, tieneDestrezaGeneral, darDestreza, ALFOMBRAS, alfombrasEn, moverAlfombras, tieneCarga, limiteCarga, nCarga, viajePorMar, HERIDO_BARCO, deudasDe, deudaDe, contraerDeuda, pagarDeuda, enPartida, devolverPrincipal, alertaRoja, esclavasEnBazar, devolverEsclava, sacarEsclava } from './base.js';
+import * as EJ from './eventosJugador.js';
 import { peleaNPC, perfil, armasUsables, peleaRayhan, esclavosLog } from './pelea.js';
 
 const m1 = (data, id) => data.retos.retos.find((r) => r.id === id);
@@ -1125,6 +1126,7 @@ export function finEstudio(data, e, pid) {
   (j.extra.idiomas ||= []).push(s.idioma);
   publicarCarta(e, { id: 'habla:' + s.idioma, deck: 'reto', titulo: `Habla ${s.idioma}`, sub: 'Habilidad', texto: `${s.mecenas ? 'Tuviste mecenas que pagaron tus útiles y estudios. ' : ''}Terminaste tus clases en ${s.ciudad}: ya hablas ${s.idioma}. Puedes enseñarlo ${s.idioma === 'persa' ? 'en Estambul y en Bagdad' : 'en Andalucía'} por 4 dinares cada noche.`, arte: 're' }, pid, [pid]);
   log(e, `${j.nombre} termina sus clases: ya habla ${s.idioma}.`, { pid, aviso: true });
+  EJ.alAprenderIdioma(e, j, s.idioma);   // EJ53 «Motivación para el estudio» (Jorge, 1 de diciembre)
 }
 // R52 «Forjar acero de Damasco» (Jorge, 17 y 19 de noviembre): pagas 18 dinares y tiras 1 dado (con botón). Igual que estudiar un
 // idioma: par, 1 turno de forja; impar, 2. En esos turnos tu acción principal se va en la forja y no puedes salir de Damasco; la
