@@ -1392,7 +1392,7 @@ for (let k = 0; k < 6; k++) {
 }
 
 // Mansa Musa (Jorge, 7 de noviembre): S2 sale con dos jugadores distintos en el Magreb y dura esa ronda y 2 más (dado extra en R44, con botón);
-// S3 sale cuando todos visitaron el Magreb y le quita 50 noches a Yafar (si no hay Yafar, no sale). Reacción «¡Vengan conmigo a N!»
+// S3 sale cuando todos visitaron el Magreb y Yafar le pasa 1 noche a cada jugador activo (Jorge, 1 de diciembre; antes perdía 50; si no hay Yafar, no sale). Reacción «¡Vengan conmigo a N!»
 {
   const { armarReaccion } = await import('../shared/reacciones.js');
   const g = partida(['4', '7', 'B']); assert.ok(g.iniciar().ok);
@@ -1404,7 +1404,10 @@ for (let k = 0; k < 6; k++) {
   assert.ok(e.historial.some((h) => h.id === 'S2' && !h.para), 'todos ven la carta');
   assert.equal(vista(data, e, a).mansaGenerosa.quedan, 3, 'dura esta ronda y 2 más');
   assert.ok(!e.mansaNepotismo, 'falta Yafar jugador por visitar el Magreb');
-  llega(y); assert.ok(e.mansaNepotismo); assert.ok(e.log.some((l) => /nepotismo: .* pierde 50 noches/.test(l.texto)), 'Yafar pierde 50 noches');
+  const nA = A.noches, nB = Bj.noches;
+  llega(y); assert.ok(e.mansaNepotismo); assert.ok(e.log.some((l) => /nepotismo: .* le pasa 1 noche a cada jugador/.test(l.texto)), 'Yafar pasa 1 noche a cada uno');
+  assert.equal(A.noches, nA + 1, 'cada jugador activo recibe 1 noche de Yafar'); assert.equal(Bj.noches, nB + 1);
+  assert.ok(e.log.some((l) => /le pasa 1 noche a cada jugador \(.*, .*\)/.test(l.texto)), 'se la pasa a los dos');
   assert.ok(e.historial.some((h) => h.id === 'S3'));
   turnoDe(e, a, 'Magreb'); A.ciudad = 'Magreb'; e.turno.fase = 'acciones'; A.dinares = 20; A.extra.clienteWeb = true; const n0 = A.noches;
   assert.ok(g.act(a, { t: 'reto', id: 'R44' }).ok);

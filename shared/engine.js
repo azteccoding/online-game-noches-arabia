@@ -572,9 +572,10 @@ function saladino(data, e) {
 // Cartas especiales S2 y S3 (Jorge, 7 de noviembre), una vez por partida cada una:
 // S2 «Mansa Musa despertó generoso»: con dos jugadores distintos que ya visitaron el Magreb (Yafar NPC no cuenta). Dura el resto de la ronda
 //   y las 2 siguientes (cada jugador tiene al menos 2 turnos): quien haga R44 «Visitar Timbuktú» tira un dado de premio extra.
-// S3 «Mansa Musa odia el nepotismo»: cuando todos los jugadores visitaron el Magreb (Yafar NPC no cuenta; Yafar jugador, sí), Yafar pierde 50
-//   noches, sea NPC o jugador. Si Yafar no está en la partida, no sale.
+// S3 «Mansa Musa odia el nepotismo»: cuando todos los jugadores visitaron el Magreb (Yafar NPC no cuenta; Yafar jugador, sí), Yafar, sea NPC o
+//   jugador, le pasa 1 noche a cada jugador activo (Jorge, 1 de diciembre; antes perdía 50). Si Yafar no está en la partida, no sale.
 export const MANSA_RONDAS = 2;
+export const MANSA_NEPOTISMO = 1;   // noches que Yafar le pasa a cada jugador activo con S3 (Jorge, 1 de diciembre; antes perdía 50)
 export const SABIDURIA = { desdeRonda: 3, rondas: 3 };
 // Reconquista (Jorge, 19 de noviembre): sale sola en la ronda 18 si nadie ha ganado. Andalucía queda cerrada para siempre; quienes estén
 // ahí pagan su viaje al Magreb o a El Cairo (eligen; deuda si no les alcanza) y reciben 60 noches. Yafar se queda: es un traidor.
@@ -613,8 +614,11 @@ function mansaMusa(data, e) {
   const yafar = Object.values(e.jugadores).find((x) => x.pj === 'B' && !x.eliminado);
   if (!e.mansaNepotismo && yafar && humanos.length && humanos.every((x) => x.visitadas.includes('Magreb'))) {
     e.mansaNepotismo = { ronda: e.ronda }; carta('S3');
-    const quita = Math.min(50, Math.max(0, yafar.noches)); yafar.noches -= quita;
-    log(e, `Mansa Musa odia el nepotismo: ${yafar.nombre} pierde ${quita} noches.`, { aviso: true, pid: yafar.id });
+    // transferencia entre jugadores: tope en lo que Yafar tiene (si no alcanza para todos, reciben en orden de turno)
+    const reciben = (e.orden || Object.keys(e.jugadores)).map((id) => e.jugadores[id]).filter((x) => x && x.pj && x.id !== yafar.id && !x.eliminado && !x.sacado);
+    const dieron = [];
+    for (const x of reciben) { if (yafar.noches < MANSA_NEPOTISMO) break; yafar.noches -= MANSA_NEPOTISMO; x.noches += MANSA_NEPOTISMO; dieron.push(x.nombre); }
+    log(e, dieron.length ? `Mansa Musa odia el nepotismo: ${yafar.nombre} le pasa ${MANSA_NEPOTISMO} noche a cada jugador (${dieron.join(', ')}).` : `Mansa Musa odia el nepotismo, pero ${yafar.nombre} no tiene noches que pasar.`, { aviso: true, pid: yafar.id });
   }
 }
 // Premio de las carreras «Dos noches» (Jorge, 10 de noviembre; antes 60 dinares y 50 noches en las tres)

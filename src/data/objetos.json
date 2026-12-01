@@ -957,7 +957,7 @@
    "arte": "es",
    "refReglamento": "17.1",
    "texto": "Mansa Musa, rey de Malí, premia el mérito y no el parentesco. Ya le contaron cómo reparte favores el visir Yafar.",
-   "efecto": "Yafar pierde 50 noches."
+   "efecto": "Yafar, sea jugador o NPC, le pasa 1 noche a cada jugador activo."
   },
   {
    "id": "S4",
