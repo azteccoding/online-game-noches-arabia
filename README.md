@@ -12,6 +12,38 @@
 
 ---
 
+## 🕌 Así se ve hoy la versión 3D
+
+Capturas tomadas el 3 de diciembre de 2026 de la rama `juego-3d`, con la partida de muestra de los ocho personajes en Bagdad (`tools/partida-personajes.mjs`).
+
+<p align="center">
+  <img src="docs/capturas-3d/01-tablero-3d.jpg" alt="El tablero 3D con relieve, mares, dhows y los ocho personajes en Bagdad" width="820"><br>
+  <sub>El tablero 3D desde la vista de pájaro: relieve, mares, rutas, dhows y los ocho personajes reunidos en Bagdad.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas-3d/02-bagdad-ocho-personajes.jpg" alt="Los ocho personajes pintados en Bagdad" width="820"><br>
+  <sub>Acercando la cámara con la rueda del mouse: los personajes pintados de ocho vistas en Bagdad.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas-3d/03-pie-de-calle-bagdad.jpg" alt="Vista a pie de calle en Bagdad" width="820"><br>
+  <sub>Al máximo acercamiento la cámara queda a pie de calle, con la silueta de la ciudad al fondo.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas-3d/04-cartas-armas-y-transportes.jpg" alt="Cartas pintadas de armas y transportes" width="820"><br>
+  <sub>Cartas pintadas de armas y transportes: cimitarra, alfanje, jambiya, arco, flechas, burro, caballo y camello.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas-3d/05-cartas-retos.jpg" alt="Cartas pintadas de retos" width="400">
+  <img src="docs/capturas-3d/06-cartas-eventos.jpg" alt="Cartas pintadas de eventos" width="400"><br>
+  <sub>Cartas pintadas de retos y de eventos.</sub>
+</p>
+
+---
+
 ## ✨ Qué es
 
 **Mil y una Noches** es un juego de viajes, comercio, intriga y cuentos por las ciudades del mundo clásico islámico. Gana el primero en reunir **1,001 noches**.
