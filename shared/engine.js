@@ -1821,10 +1821,14 @@ function tick0(data, e, ahora) {
   // Jorge (1 de diciembre): «Yafar peleó con el esposo de Zein pero no vi la animación». Los dados que lanza un NPC (Yafar NPC, el esposo
   // de Zein) salen ya lanzados y su reloj corría mientras aún leías la carta que los explica (la Ira del cornudo): a los 30 s se cerraban
   // sin haberse visto. Mientras alguien conectado tenga sin cerrar una carta anterior a estos dados, su reloj no corre.
-  if (e.dados && e.dados.lanzado && cartaAntesDeDados(e, e.dados)) e.dados.t0 = Math.max(e.dados.t0, ahora);
-  if (e.dados && e.dados.lanzado && ahora - e.dados.t0 > AUTOCIERRE_DADOS_MS) { siguienteDados(e); cambio = true; }
+  // Jorge (3 de diciembre, R29): «no deja continuar». Ese congelamiento movía t0, y cerrarDados exige 1.9 s desde t0: si el servidor creía
+  // que quedaba una carta sin cerrar (la tuya o la de otro), «Los dados siguen rodando» salía para siempre. Ahora la espera va aparte
+  // (tEspera) y solo detiene el autocierre; t0 sigue siendo cuando se lanzaron.
+  if (e.dados && e.dados.lanzado && cartaAntesDeDados(e, e.dados)) e.dados.tEspera = ahora;
+  const relojDados = e.dados ? Math.max(e.dados.t0 || 0, e.dados.tEspera || 0) : 0;
+  if (e.dados && e.dados.lanzado && ahora - relojDados > AUTOCIERRE_DADOS_MS) { siguienteDados(e); cambio = true; }
   // Jorge (8 de noviembre): las tiradas de Yafar NPC no tienen ventana de resultado: se ven rodar y, al terminar, siguen las consecuencias.
-  else if (e.dados && e.dados.lanzado && dadosDeNPC(e, e.dados) && ahora - e.dados.t0 > RODAR_NPC_MS * Math.max(1, e.dados.grupos?.length || 1) + 400) { siguienteDados(e); cambio = true; }
+  else if (e.dados && e.dados.lanzado && dadosDeNPC(e, e.dados) && ahora - relojDados > RODAR_NPC_MS * Math.max(1, e.dados.grupos?.length || 1) + 400) { siguienteDados(e); cambio = true; }
   if (e.votoReinicio) { const v0 = e.votoReinicio; revisarVoto(data, e, ahora - v0.t0 > v0.limiteMs); if (e.votoReinicio !== v0) cambio = true; }   // también se cierra si quien faltaba se fue
   if (e.votoLaud && cerrarVotoLaud(data, e, ahora - e.votoLaud.t0 >= e.votoLaud.limiteMs)) cambio = true;
   if (e.fase === 'juego') {

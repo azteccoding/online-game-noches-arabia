@@ -92,8 +92,11 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
   // --- Fichas: altas, bajas, cambios y viajes
   useEffect(() => {
     const esc = escenaActual(); if (!lista || !esc) return;
-    const ahora = fichasDe(jugadores, e3d, turnoPid, conRival);
+    let ahora = fichasDe(jugadores, e3d, turnoPid, conRival);
     const antes = previo.current;
+    // Jorge (3 de diciembre): primero se ven rodar los dados y luego lo que provocan. Si el resultado ya movió a quien tira (el servidor
+    // lo decide antes de «Lanzar»), su monito no sale de la ciudad hasta que lance; la ventana del resultado espera a que llegue (Dados.jsx).
+    if (antes && dados && !dados.lanzado) ahora = ahora.map((f) => { const a = antes[f.id]; return f.id === dados.por && a && a.ciudad !== f.ciudad ? { ...f, ciudad: a.ciudad, viajeN: a.viajeN, medio: a.medio } : f; });
     // Jorge (30 nov): «Yafar murió y hasta se oyó su alarido final, pero la ventana del resultado estaba abierta». Quien muere sigue en
     // pie mientras tengas abierta la ventana de los dados o quede una carta por cerrar; su muerte (y su grito) va después.
     // (A quien matan los Asesinos no: su animación ya va tras los últimos dados.)
@@ -135,7 +138,7 @@ export default memo(function Tablero3D({ jugadores, e3d, turnoPid, miId, quemada
       });
       else if (f.laudCallado && !a.laudCallado && f.laudN === a.laudN) esc.callarLaud(f.id);
     }
-  }, [lista, jugadores, e3d, turnoPid, miId, conRival, esperaMuerte]);
+  }, [lista, jugadores, e3d, turnoPid, miId, conRival, esperaMuerte, dados?.id, dados?.lanzado]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Ciudades tomadas por los cruzados, y ciudades a las que puedes viajar
   const huellaQuemadas = (quemadas || []).join('|');

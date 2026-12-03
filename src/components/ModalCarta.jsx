@@ -62,10 +62,17 @@ export default function ModalCarta({ s, consulta, onCerrarConsulta, huellaCiudad
   const avisado = useRef(0);
   useEffect(() => {
     if (recienEncolada.current) { recienEncolada.current = false; return; }   // la cola cambia en el siguiente render y este efecto vuelve a correr
-    if (cola.length || !vistos.current) return;
-    const max = Math.max(0, ...vistos.current);
+    if (!vistos.current) return;
+    // Jorge (3 de diciembre, R29): «no deja continuar». Con una carta POSTERIOR a los dados esperando en la fila (espera a que cierres los
+    // dados), antes no se avisaba nada: el servidor seguía creyendo abiertas las cartas ANTERIORES, ya cerradas, y no dejaba cerrar los
+    // dados (cada uno esperaba al otro). Ahora, si la primera de la fila espera a los dados, se avisa hasta la última carta cerrada antes
+    // de ella; en cualquier otro caso se sigue avisando solo con la fila vacía (las consecuencias, tras cerrar todas).
+    const esperaDados = !!s.dados && cola.length > 0 && s.dados.id < Math.min(...cola);
+    if (cola.length && !esperaDados) return;
+    const tope = cola.length ? Math.min(...cola) : Infinity;
+    const max = Math.max(0, ...[...vistos.current].filter((n) => n < tope));
     if (max > avisado.current) { avisado.current = max; enviar({ t: 'leido', nro: max }); }
-  }, [cola, s.historial]);
+  }, [cola, s.historial, s.dados?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const consultaObj = consulta && typeof consulta === 'object' ? consulta : null;
   // Una carta nueva espera a que se cierren los dados en pantalla (p. ej. el Botín tras ganar una pelea no tapa el resultado).

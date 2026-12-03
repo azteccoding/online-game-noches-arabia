@@ -62,6 +62,20 @@ const sinMensaje = (j) => { j.mensajes = []; };
   assert.equal(vb.jugadores[ids[0]].nMano.objeto, 1, 'el número de cartas es público');
 }
 
+// ---------------------------------------------------------------- R29 (Jorge, 3 de diciembre): «Los dados siguen rodando» para siempre
+{
+  const g = partida(['4', '7', '5']); const { e, act, ids } = g; g.listos();
+  const p = g.turno();
+  for (const id of ids) { e.jugadores[id].conectado = true; e.jugadores[id].extra.leidoHasta = 0; }   // clientes que avisan lo leído
+  e.historial.push({ nro: 0.5, t: 1000, titulo: 'carta sin cerrar de otro', texto: '' });
+  assert.ok(act(p, { t: 'tirarDados' }).ok);
+  e.historial.find((h) => h.nro === 0.5).t = e.ahora;   // la carta sigue vigente y es anterior a los dados
+  g.tickear(3000);
+  assert.ok(e.dados, 'el autocierre espera a la carta');
+  const r = act(p, { t: 'cerrarDados' });
+  assert.ok(r.ok, r.error);   // antes: «Los dados siguen rodando» mientras quedara una carta anterior sin cerrar
+}
+
 // ---------------------------------------------------------------- turno, dados, viaje, persistencia
 {
   const g = partida(['4', '7', '5']); const { e, act, ids } = g; g.listos();
