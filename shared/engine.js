@@ -687,7 +687,13 @@ export function avanzar(data, e) {
     // el turno no pasa ni la partida termina hasta que esos dados se cierren. Nunca las consecuencias antes de los dados.
     if (j.eliminado && !t.fin && [e.dados, ...(e.colaDados || [])].some((d) => d && d.por === t.pid && !d.npc)) return;
     if (j.eliminado || t.fin) { siguienteTurno(data, e, t.idx); continue; }
-    if (t.npc && !t.npcIniciado) { if (NPC.esperaLectura(e)) return; t.npcIniciado = true; NPC.turnoNPC(data, e, t.pid); continue; }
+    // Jorge (3 de diciembre): «es un NPC, no debería tardarse más de 60 segundos [...] como máximo 90». Espera a que cierres tus cartas, pero
+    // a lo más ESPERA_INICIO_NPC_MS; luego juega aunque alguna siga abierta (sus consecuencias igual esperan a que la cierres).
+    if (t.npc && !t.npcIniciado) {
+      t.esperaDesde ??= e.ahora;
+      if (NPC.esperaLectura(e) && e.ahora - t.esperaDesde < ESPERA_INICIO_NPC_MS) return;
+      t.npcIniciado = true; e.npcT0 = e.ahora; NPC.turnoNPC(data, e, t.pid); continue;
+    }
     return;
   }
 }
@@ -1301,6 +1307,10 @@ export const CRP_RUYAN = 5;
 // Hay quien (conectado y con cliente que avisa lo leído) no ha cerrado una carta que salió antes que estos dados. Tope de 5 minutos por
 // carta (por si un cliente nunca avisa); el minuto de cartasSinCerrar (npc.js) se quedaba corto con varias cartas en fila.
 const ESPERA_CARTA_DADOS_MS = 300000;
+// Tope del turno de Yafar NPC (Jorge, 3 de diciembre: «como máximo 90 segundos»): a lo más 20 s esperando a que cierres tus cartas antes
+// de empezar, y sus propios dados dejan de esperar a las cartas 40 s después de que empezó a jugar (luego solo ruedan, 3 s cada fila).
+export const ESPERA_INICIO_NPC_MS = 20000, ESPERA_DADOS_NPC_MS = 40000;
+const dadosYafarNPC = (e, d) => String(d?.motivo || '').startsWith('npc:Yafar');
 function cartaAntesDeDados(e, d, ids = humanosVivos(e)) {
   return ids.some((id) => {
     const j = e.jugadores[id]; if (!j || j.npc) return false;
@@ -1824,7 +1834,8 @@ function tick0(data, e, ahora) {
   // Jorge (3 de diciembre, R29): «no deja continuar». Ese congelamiento movía t0, y cerrarDados exige 1.9 s desde t0: si el servidor creía
   // que quedaba una carta sin cerrar (la tuya o la de otro), «Los dados siguen rodando» salía para siempre. Ahora la espera va aparte
   // (tEspera) y solo detiene el autocierre; t0 sigue siendo cuando se lanzaron.
-  if (e.dados && e.dados.lanzado && cartaAntesDeDados(e, e.dados)) e.dados.tEspera = ahora;
+  // Yafar NPC (Jorge, 3 de diciembre: «como máximo 90 segundos»): sus dados dejan de esperar a las cartas ESPERA_DADOS_NPC_MS después de que empezó.
+  if (e.dados && e.dados.lanzado && !(dadosYafarNPC(e, e.dados) && ahora - (e.npcT0 ?? 0) >= ESPERA_DADOS_NPC_MS) && cartaAntesDeDados(e, e.dados)) e.dados.tEspera = ahora;
   const relojDados = e.dados ? Math.max(e.dados.t0 || 0, e.dados.tEspera || 0) : 0;
   if (e.dados && e.dados.lanzado && ahora - relojDados > AUTOCIERRE_DADOS_MS) { siguienteDados(e); cambio = true; }
   // Jorge (8 de noviembre): las tiradas de Yafar NPC no tienen ventana de resultado: se ven rodar y, al terminar, siguen las consecuencias.

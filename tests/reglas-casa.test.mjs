@@ -6765,3 +6765,27 @@ console.log('Sherezada: los dados antes que la muerte OK');
   assert.ok(e.log.some((l) => l.aviso && /aguanta la rebelión de los Zanj en Bagdad: -30 noches y sin ingreso/.test(l.texto)), 'la consecuencia se anuncia');
   console.log('Rebelión de los Zanj: la decisión espera a que cierres las cartas (3 dic) OK');
 }
+
+// Jorge (3 de diciembre): «Yafar se tardó demasiado [...] no debería tardarse más de 60 segundos [...] como máximo 90». Peor caso: un
+// cliente que nunca avisa sus cartas leídas. Antes los dados de Yafar NPC esperaban 5 minutos por cada carta; ahora su turno entero
+// (espera inicial, jugada y dados rodando) nunca pasa de 90 s.
+{
+  const e = nuevoJuego(data, { semilla: 3, ahora: 1000, opciones: { dificultad: 'normal' } });
+  let now = 1000; const act = (pid, a) => { now += 200; return reducir(data, e, pid, a, now); };
+  const id = unir(e, { nombre: 'Jorge', token: 't' }); act(id, { t: 'elegirPj', pj: '4' }); act(id, { t: 'listo', v: true }); assert.ok(act(id, { t: 'iniciar' }).ok);
+  const h = e.jugadores[id]; h.extra.clienteWeb = true; h.conectado = true; h.extra.leidoHasta = 0;
+  const durs = []; let desde = null;
+  for (let s = 0; s < 4000 && e.fase === 'juego' && e.ronda <= 5; s++) {
+    now += 1000; tick(data, e, now);
+    const deYafar = e.turno?.npc || [e.dados, ...(e.colaDados || [])].some((d) => d && String(d.motivo).startsWith('npc:Yafar'));
+    if (deYafar && desde == null) desde = now;
+    if (!deYafar && desde != null) { durs.push(now - desde); desde = null; }
+    if (e.dados && e.dados.por === id) { act(id, { t: 'lanzarDados' }); act(id, { t: 'cerrarDados' }); continue; }
+    if (e.dados?.alerta) act(id, { t: 'cerrarDados' });
+    if (e.pend && e.pend.para.includes(id) && !e.pend.resp[id]) { const p = e.pend; act(id, { t: 'decidir', id: p.id, opcion: p.porDefecto ?? p.opciones?.[0]?.id, numero: p.min ?? 0 }); continue; }
+    if (e.turno?.pid === id && !e.dados && !e.pend) act(id, { t: e.turno.fase === 'ingreso' ? 'tirarDados' : 'terminarTurno' });
+  }
+  assert.ok(durs.length >= 3, 'Yafar NPC jugó varios turnos');
+  assert.ok(Math.max(...durs) <= 90000, `el turno de Yafar NPC tarda a lo más 90 s (tardó ${Math.max(...durs) / 1000} s)`);
+  console.log('Yafar NPC: su turno nunca pasa de 90 s (3 dic) OK');
+}
