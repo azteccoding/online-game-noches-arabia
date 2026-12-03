@@ -6742,3 +6742,26 @@ console.log('Sherezada: los dados antes que la muerte OK');
   if (!e.turno.ccActual && !e.pend) assert.ok(g.act(a, { t: 'viajar', destino: 'Damasco' }).ok, 'dos en caravana aunque traigas alforja');
   console.log('un solo viaje en transporte propio por turno (3 dic) OK');
 }
+
+// Jorge (3 de diciembre): «salió la carta de Rebelión Zanj y no me obligó a abandonar Bagdad [...] no me salió la consecuencia, que es
+// pagar algo o irme». El plazo de 90 s de la decisión corría mientras leía las cartas de la ronda y el servidor elegía «Aguantar» solo.
+// Ahora no corre mientras quien decide tiene sin cerrar una carta anterior; al cerrarla, corre normal. Aguantar se anuncia.
+{
+  const g = partida(['6'], {}, 2); assert.ok(g.iniciar().ok);
+  const e = g.e, [a] = g.ids, A = e.jugadores[a];
+  assert.equal(e.ronda, 1); assert.equal(e.evento.historico, 'H1', 'con la semilla 2 sale la Rebelión en la ronda 1');
+  assert.equal(e.pend?.titulo, 'Rebelión de los Zanj'); assert.deepEqual(e.pend.para, [a]);
+  assert.equal(e.jugadores.npc.ciudad, 'Bagdad', 'Yafar NPC no huye ni paga (R 17.2)');
+  A.conectado = true;
+  A.extra.leidoHasta = 0;   // su cliente avisa lo leído y aún no cierra ninguna carta
+  const n0 = A.noches;
+  g.tickear(200000);
+  assert.equal(e.pend?.titulo, 'Rebelión de los Zanj', 'con las cartas sin cerrar, la decisión espera');
+  assert.equal(A.noches, n0);
+  assert.ok(g.act(a, { t: 'leido', nro: e.pend.id - 1 }).ok);   // cierra las cartas
+  g.tickear(1000); assert.equal(e.pend?.titulo, 'Rebelión de los Zanj', 'al cerrarlas sale la ventana con su plazo completo');
+  g.tickear(95000); assert.notEqual(e.pend?.titulo, 'Rebelión de los Zanj', 'sin respuesta, a los 90 s aguanta');
+  assert.equal(A.noches, n0 - 30, 'aguantar: -30 noches');
+  assert.ok(e.log.some((l) => l.aviso && /aguanta la rebelión de los Zanj en Bagdad: -30 noches y sin ingreso/.test(l.texto)), 'la consecuencia se anuncia');
+  console.log('Rebelión de los Zanj: la decisión espera a que cierres las cartas (3 dic) OK');
+}

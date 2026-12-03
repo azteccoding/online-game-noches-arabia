@@ -273,7 +273,11 @@ function zanjSiguiente(data, e, resto) {
 registrar('zanj.sig', (data, e, { resto = [] }) => zanjSiguiente(data, e, resto));
 registrar('ev.h1', (data, e, args, resp) => {
   const pid = resp.pid, j = jug(e, pid);
-  if (resp.opcion === 'quedar') { j.noches -= 30; (e.mods.sinIngreso ||= {})[pid] = true; log(e, `${j.nombre} aguanta la rebelión: -30 noches.`, { pid }); return; }
+  if (resp.opcion === 'quedar') {
+    j.noches -= 30; (e.mods.sinIngreso ||= {})[pid] = true;
+    const t = `${j.nombre} aguanta la rebelión de los Zanj en ${j.ciudad}: -30 noches y sin ingreso este turno.`;
+    log(e, t, { pid, aviso: true }); HOOK.anunciar?.(e, pid, t, 'rojo'); return;   // Jorge (3 de diciembre): la consecuencia se ve
+  }
   if (String(resp.opcion).startsWith('burro:')) { mover(data, e, pid, resp.opcion.slice(6), 0, 'huye de la rebelión en su burro'); return; }
   if (!huidaZanj(data).includes(resp.opcion)) return;
   mover(data, e, pid, resp.opcion, HUIDA_ZANJ, 'huye de la rebelión');

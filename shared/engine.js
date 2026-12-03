@@ -1301,9 +1301,10 @@ export const CRP_RUYAN = 5;
 // Hay quien (conectado y con cliente que avisa lo leído) no ha cerrado una carta que salió antes que estos dados. Tope de 5 minutos por
 // carta (por si un cliente nunca avisa); el minuto de cartasSinCerrar (npc.js) se quedaba corto con varias cartas en fila.
 const ESPERA_CARTA_DADOS_MS = 300000;
-function cartaAntesDeDados(e, d) {
-  return humanosVivos(e).some((id) => {
-    const j = e.jugadores[id], hasta = j.extra?.leidoHasta; if (j.conectado !== true || hasta == null) return false;
+function cartaAntesDeDados(e, d, ids = humanosVivos(e)) {
+  return ids.some((id) => {
+    const j = e.jugadores[id]; if (!j || j.npc) return false;
+    const hasta = j.extra?.leidoHasta; if (j.conectado !== true || hasta == null) return false;
     return (e.historial || []).some((h) => h.nro > hasta && h.nro < d.id && (!h.para || h.para.includes(id)) && e.ahora - h.t < ESPERA_CARTA_DADOS_MS);
   });
 }
@@ -1828,6 +1829,11 @@ function tick0(data, e, ahora) {
   if (e.votoLaud && cerrarVotoLaud(data, e, ahora - e.votoLaud.t0 >= e.votoLaud.limiteMs)) cambio = true;
   if (e.fase === 'juego') {
     if (e.pend && e.dados) e.pend.t0 = ahora;                     // el plazo de una decisión empieza cuando se cierran los dados
+    // Jorge (3 de diciembre): «salió la carta de Rebelión Zanj [...] no me salió la consecuencia, que es pagar algo o irme». La ventana
+    // «Huye de Iraq o aguanta» no sale hasta que cierras las cartas de la ronda, pero su plazo de 90 s corría desde que salió la carta:
+    // mientras leías, el servidor elegía solo «Aguantar» sin que vieras nada. Ahora el plazo de una decisión no corre mientras quien
+    // debe decidir tenga sin cerrar una carta anterior a ella (igual que los dados).
+    else if (e.pend && cartaAntesDeDados(e, e.pend, e.pend.para)) e.pend.t0 = ahora;
     else if (e.pend && vencerPend(data, e, ahora)) cambio = true;
     const antes = e.turno?.pid + ':' + e.ronda + ':' + (e.pend?.id || '') + ':' + e.fase;
     avanzar(data, e);
