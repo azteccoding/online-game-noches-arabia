@@ -10,7 +10,7 @@ import {
   eliminar, HOOK, tarifa, ITEMS, mostrarDados, esLibro, valorLibro, valorVino, mostrarDados as _md, CONT, registrar, pedir,
 textoBuscado, nEsclavos, esclavosDePelea, nochesTratoEsclavas, ESCLAVAS,
 motivoNoSalir,
-apurosZein, enPartida, POR_CIUDAD, EN_BOTIN, copiasPorCiudad, ponerExistencia, sacarExistencia, quitarPrimero, info, puedePrincipal, BURROS, esRutaMar, viajePorMar, HERIDO_BARCO, jambiyaEscondida, jambiyaALaMano, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, huidaCuentaViaje, ciudadCerrada, motivoCerrada, cobrarDeudasAlLlegar, } from './base.js';
+apurosZein, enPartida, POR_CIUDAD, EN_BOTIN, copiasPorCiudad, ponerExistencia, sacarExistencia, quitarPrimero, info, puedePrincipal, BURROS, esRutaMar, viajePorMar, HERIDO_BARCO, jambiyaEscondida, jambiyaALaMano, tramosMax, MSJ_HUIDA_TRAMO, huidaCuentaViaje, ciudadCerrada, motivoCerrada, cobrarDeudasAlLlegar, } from './base.js';
 import { atacar, perfil, validarAtaque, anularPelea, deshacerPelea } from './pelea.js';
 import * as OBJ from './objetos.js';
 import * as RET from './retos.js';
@@ -1081,7 +1081,7 @@ export function viajar(data, e, pid, a) {
   if (j.perdido) return err('Estás perdido en el Jorasán.');
   if (j.transito) return err('Vas de camino.');
   if (t.omitido || t.fin) return err('Este turno está cerrado.');
-  if (t.tramos >= tramosMax(data, t, j)) return err(tieneItem(j, 'alforja') && t.tramos >= 1 ? MSJ_ALFORJA_TRAMO : t.huidas ? MSJ_HUIDA_TRAMO : 'Máximo 2 tramos por turno (R 7.3).');
+  if (t.tramos >= tramosMax(data, t, j)) return err(t.huidas ? MSJ_HUIDA_TRAMO : 'Máximo 2 tramos por turno (R 7.3).');
   if (t.ccActual) return err('Resuelve primero la Carta de Trivias.');
   if (j.extra.sinViajar === e.ronda) return err('Un lazo te impide viajar esta ronda.');
   { const m = motivoNoSalir(e, j); if (m) return err(m); }

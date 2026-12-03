@@ -73,7 +73,7 @@ export const ITEMS = {
   vino: { nombre: 'Botella de vino', precio: 20, texto: 'Se compra a 20 dinares en Basra (hay 2) y en Andalucía (hay 4). Gana 2 dinares de valor por ronda. Cualquier bazar la compra a su valor actual (menos el impuesto) y la botella se esfuma: cuando se acaban las 6, ya no hay vino. Pesa; la tinta de pulpo no le afecta.' },
   buza: { nombre: 'Cálamo de Kufa', precio: 1, texto: 'Pluma de caña cortada al estilo de Kufa, la de los copistas de la caligrafía cúfica. Hay 12 en total: 6 a la venta en Damasco y 6 en Basra (1 dinar; máximo 6 en tu mano) y se vende en El Cairo (4 cada uno) o en Bagdad (3): tiras un dado y te compran tantos como salga; los demás los puedes vender en otro turno. Cuando ya se vendieron los 12, vuelve a haber 6 en Damasco y 6 en Basra.' },   // Jorge (17 de noviembre): antes «Buza»; mismo precio
   lampara: { nombre: 'Lámpara de aceite', texto: 'Pesa. Con una Lámpara de aceite, un papel amate y un cálamo de Kufa, al iniciar el reto de aprender persa (R46), aprender árabe (R47) o investigar el fuego griego (R55) terminas el estudio en tu siguiente turno: tuviste mecenas que pagaron tus útiles y estudios. Los tres se gastan y se esfuman.' },
-  alforja: { nombre: 'Alforja', texto: 'Guarda 2 objetos: sin animal cargas 9 en vez de 7 (la alforja no pesa). Sin animal solo llevas 1; con animal, hasta 3. Con alforja solo te mueves una vez por turno (una caravana). Si viajas en camello con alforja, no pierdes tu turno: sigues con tu acción principal. Dura 3 turnos: luego se deshilacha y vuelve al bazar de Basra. Se vende a 1 dinar en cualquier bazar.' },
+  alforja: { nombre: 'Alforja', texto: 'Guarda 2 objetos: sin animal cargas 9 en vez de 7 (la alforja no pesa). Sin animal solo llevas 1; con animal, hasta 3. Si viajas en camello con alforja, no pierdes tu turno: sigues con tu acción principal. Dura 3 turnos: luego se deshilacha y vuelve al bazar de Basra. Se vende a 1 dinar en cualquier bazar.' },
   silla: { nombre: 'Silla de montar', texto: 'Solo se vende en Andalucía. Si viajas en caballo con silla de montar, no pierdes tu turno: sigues con tu acción principal. No pesa. Solo llevas una. Dura 3 turnos: luego se gasta y vuelve al bazar de Andalucía. Se vende a 1 dinar solo en Andalucía.' },
   pescado: { nombre: 'Pescado', texto: 'Lo pescas en Basra con tu Red de pescador. Se vende en Basra por 5 dinares, en Bagdad por 10 y en cualquier otra ciudad por 8; al venderlo se esfuma.' },
   tintaPulpo: { nombre: 'Frasco con tinta de pulpo', precio: 3, texto: 'Frasco de tinta de pulpo, la que traen los marinos de India. Si te roban, el frasco se rompe solo y la tinta destruye tus libros, papiros, manuscritos, papel amate, mapas de tesoro, alfombras de Isfahán, el Shatranj y el Firmán: el ladrón no se los lleva. El frasco se gasta con ellos. Se compra en India (3 dinares) y, cuando alguien ya visitó India, en Bagdad (6). Pesa: cuenta para el límite de 7 objetos. Se vende en Andalucía o Samarcanda por 9 (ahí se revende en 10).' },   // Jorge (17 de noviembre)
@@ -267,7 +267,8 @@ export function devolverObjeto(data, e, id) {
 // solo puedes llevar 1; con animal, hasta 3 (no pesan, y con animal la carga ya no tiene límite). Si traes alforja solo te mueves una vez
 // por turno (una caravana). Dura 3 turnos (contando el de la compra); al deshilacharse se esfuma y vuelve al mercado de Basra. Se vende a
 // 1 dinar en cualquier mercado, recupera su estado y ese mercado la revende a 7 (en Basra, a 6).
-export const tramosMax = (data, t, j) => { const m = t.maxTramos || data.config.maxTramosPorTurno; return Math.max(0, (j && tieneItem(j, 'alforja') ? Math.min(1, m) : m) - (t.huidas || 0)); };   // con alforja, una sola caravana por turno; cada huida obligada resta un viaje
+// Jorge (3 de diciembre, solo 3D): la alforja ya no limita a un viaje por turno; en caravana no afecta en nada (antes, desde el 20 de noviembre, una sola caravana).
+export const tramosMax = (data, t, j) => { const m = t.maxTramos || data.config.maxTramosPorTurno; return Math.max(0, m - (t.huidas || 0)); };   // cada huida obligada resta un viaje
 // Huidas (Jorge, 21 de noviembre): cuando una carta te obliga a huir de una ciudad, esa huida cuenta como uno de los 2 viajes de tu turno,
 // aunque te hayan obligado. Si pasa en tu turno, te queda un viaje menos ya; si pasa fuera de tu turno (eventos e históricos al inicio de
 // la ronda, o salir juntos del Jorasán), te queda un viaje menos en tu siguiente turno. También rechazar R1 y huir de los ghul.
@@ -277,7 +278,6 @@ export function huidaCuentaViaje(e, pid) {
   else j.extra.huidasPend = (j.extra.huidasPend || 0) + 1;
 }
 export const MSJ_HUIDA_TRAMO = 'Ya huiste de una ciudad este turno: la huida cuenta como uno de tus 2 viajes.';
-export const MSJ_ALFORJA_TRAMO = 'Con alforja solo te mueves una vez por turno.';
 // Lámpara de aceite (Jorge, 20 de noviembre): 1 en cada mercado menos India, a 8 dinares; pesa; no se repone.
 export const LAMPARA = { precio: 8, ciudades: ['Bagdad', 'Basra', 'Isfahán', 'Aleppo', 'Damasco', 'El Cairo', 'Estambul', 'Samarcanda', 'Andalucía', 'Magreb', 'Yemen'] };
 export const ALFORJA = { ciudad: 'Basra', inicial: 4, precio: 6, reventa: 7, venta: 1, guarda: 2, turnos: 3, maxSin: 1, maxCon: 3 };

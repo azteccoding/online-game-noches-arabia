@@ -5173,7 +5173,7 @@ console.log('reglas de la casa OK');
   turnoDe(e, a, 'Samarcanda'); e.turno.fase = 'acciones';
   assert.ok(g.act(a, { t: 'reto', id: 'R66' }).ok, 'se repite cada turno');
 }
-// Jorge (19 de noviembre): alforja: 4 en Basra a 6; carga 9; sin animal 1, con animal hasta 3; un tramo por turno; dura 3 turnos; se vende a 1
+// Jorge (19 de noviembre): alforja: 4 en Basra a 6; carga 9; sin animal 1, con animal hasta 3; dura 3 turnos; se vende a 1
 {
   const g = partida(['4', '7']); g.act(g.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(g.iniciar().ok);
   const e = g.e, [a, b] = g.ids, A = e.jugadores[a];
@@ -5184,10 +5184,11 @@ console.log('reglas de la casa OK');
   assert.ok(g.act(a, { t: 'comprar', ref: 'alforja' }).ok); assert.equal(A.dinares, 44);
   assert.equal(BASE.limiteCarga(e, A), 9, 'carga 9'); assert.equal(BASE.nCarga(A), BASE.nCarga({ pj: A.pj, mano: A.mano.filter((c) => c.ref !== 'alforja') }), 'la alforja no pesa');
   assert.match(g.act(a, { t: 'comprar', ref: 'alforja' }).error || '', /solo puedes llevar una alforja/, 'sin animal, una');
-  // un solo tramo por turno
-  turnoDe(e, a, 'Basra'); e.turno.fase = 'mov';
-  assert.ok(g.act(a, { t: 'viajar', destino: 'Bagdad' }).ok || true);
-  if (e.turno?.pid === a && e.turno.tramos === 1 && !e.turno.fin) assert.equal(g.act(a, { t: 'viajar', destino: 'Basra' }).error, BASE.MSJ_ALFORJA_TRAMO);
+  // Jorge (3 de diciembre): con alforja se hacen los 2 viajes del turno en caravana (antes, uno solo)
+  turnoDe(e, a, 'Basra'); e.turno.fase = 'mov'; A.dinares = 50;
+  assert.equal(BASE.tramosMax(data, e.turno, A), 2, 'con alforja, 2 viajes');
+  assert.ok(g.act(a, { t: 'viajar', destino: 'Bagdad' }).ok);
+  if (e.turno?.pid === a && e.turno.tramos === 1 && !e.turno.fin && !e.turno.ccActual && !e.pend) assert.ok(g.act(a, { t: 'viajar', destino: 'Basra' }).ok, 'segundo viaje con alforja');
   // dura 3 turnos y vuelve a Basra
   const antes = OBJ.alforjasEn(e, 'Basra');
   for (let k = 0; k < 3; k++) OBJ.caducarAlforjas(data, e, a);

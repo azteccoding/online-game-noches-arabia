@@ -3,7 +3,7 @@ import * as ESC from './esclavos.js';
 import {
   ok, err, dado, dados, suma, log, nombre, ciudadDe, objDe, activos, enCiudad, tieneItem, tieneObj, tieneEsp, quitarCarta, quitarPrimero, uid, darItem, darObjeto, recortarMano, pagar, devolverObjeto,
   publicarCarta, cartaDatos, robar, robarBotin, ITEMS, TESOROS, HOOK, esLibro, valorLibro, valorVino, mostrarDados, consumirObj, info, puedePrincipal, nObjetos, pedir, registrar, eliminar, tarifa, vivos,
-motivoNoSalir, pesoFlechas, ALFORJA, SILLA, MONTURA_SIGUE, viajeTerminaTurno, LAMPARA, tramosMax, MSJ_ALFORJA_TRAMO, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
+motivoNoSalir, pesoFlechas, ALFORJA, SILLA, MONTURA_SIGUE, viajeTerminaTurno, LAMPARA, tramosMax, MSJ_HUIDA_TRAMO, ciudadCerrada, motivoCerrada, deseosIfrit, alfombraPorVelo, DESEO_VELO, TEXTO_DESEO_VELO,
 ALFOMBRAS, alfombrasEn, precioAlfombraVenta, precioAlfombraCompra, moverAlfombras, apurosZein, tieneCarga, LIMITE_OBJETOS, MOTIVO_CARGA, MSJ_COMPRA_LLENO, cargaExcedida, sobrecarga, limiteCarga, CARGA_ITEMS, nCarga, existencia, sacarExistencia, POR_CIUDAD, MAPA_JORASAN, TINTA, CALAMO_MAX, DATILES, pesaCarta, BURROS, burrosEn, SHATRANJ, shatranjEnIndia , PISTACHES , VINO, ESCLAVOS, esEsclavo, alertaRoja, ESCLAVAS, esclavasEnBazar, esclavasEn, sacarEsclava, devolverEsclava, ciudadesConEsclavas } from './base.js';
 // Yeguas de la estepa y caballos mongoles (Jorge, 12 de noviembre). Reto R50 en Samarcanda: de 1 a 3 yeguas a 70 cada una. El mercado de
 // Estambul paga 150 por yegua y cada yegua que llega pone a la venta un caballo mongol (32 dinares) en Estambul. El caballo mongol te lleva
@@ -1016,7 +1016,7 @@ export function usar(data, e, pid, a) {
   if (c.tipo === 'ifrit') return err('Las cartas de Ifrit ya no se guardan: el deseo se pide cuando sale la carta.');   // Jorge (21 de noviembre)
   if (c.tipo === 'item' && TRANSPORTE[c.ref]) {
     if (t.ccActual) return err('Resuelve primero la Carta de Trivias.');
-    if (t.tramos >= tramosMax(data, t, j)) return err(tieneItem(j, 'alforja') ? MSJ_ALFORJA_TRAMO : t.huidas ? MSJ_HUIDA_TRAMO : 'Ya no te quedan tramos de viaje este turno.');
+    if (t.tramos >= tramosMax(data, t, j)) return err(t.huidas ? MSJ_HUIDA_TRAMO : 'Ya no te quedan tramos de viaje este turno.');
     if (j.perdido) return err('Estás perdido.');
     const dest = a.destino;
     if (!ciudadDe(data, dest) || dest === j.ciudad) return err('Destino inválido.');
