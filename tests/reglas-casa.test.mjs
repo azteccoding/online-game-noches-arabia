@@ -6719,3 +6719,26 @@ console.log('Sherezada: los dados antes que la muerte OK');
   }
   console.log('el esclavo de pelea pelea por ti (1 dic) OK');
 }
+
+// Jorge (3 de diciembre): 2 viajes por turno, pero solo uno en transporte propio: una vez en transporte propio (con silla o alforja sin
+// perder el turno), o dos en caravana, o una en caravana y otra en transporte. La alforja ya no limita a un viaje.
+{
+  const g = partida(['6', '7']); g.act(g.ids[0], { t: 'opciones', sinYafar: true }); assert.ok(g.iniciar().ok);
+  const e = g.e, [a] = g.ids, A = e.jugadores[a];
+  const uid = (ref) => A.mano.find((c) => c.tipo === 'item' && c.ref === ref).uid;
+  const prep = (ciudad) => { turnoDe(e, a, ciudad); A.ciudad = ciudad; A.dinares = 200; e.turno.fase = 'acciones'; };
+  A.mano = A.mano.filter((c) => !['caballo', 'camello', 'burro', 'alforja', 'silla'].includes(c.ref));
+  darItem(e, A, 'caballo'); darItem(e, A, 'silla', { turnos: 3 }); darItem(e, A, 'camello'); darItem(e, A, 'alforja', { turnos: 3 });
+  // caballo con silla y luego caravana
+  prep('Bagdad'); assert.ok(g.act(a, { t: 'usar', uid: uid('caballo'), destino: 'Damasco' }).ok);
+  assert.ok(!e.turno.fin && !e.turno.principal, 'con silla no pierdes el turno');
+  assert.equal(g.act(a, { t: 'usar', uid: uid('camello'), destino: 'Yemen' }).error, OBJ.PROPIO_USADO, 'no dos veces en transporte propio');
+  if (!e.turno.ccActual && !e.pend) assert.ok(g.act(a, { t: 'viajar', destino: 'Aleppo' }).ok, 'el segundo viaje en caravana sí');
+  // caravana y luego transporte (con alforja)
+  prep('Bagdad'); assert.ok(g.act(a, { t: 'viajar', destino: 'Basra' }).ok);
+  if (!e.turno.ccActual && !e.pend) { assert.ok(g.act(a, { t: 'usar', uid: uid('camello'), destino: 'Yemen' }).ok, 'una en caravana y otra en transporte'); assert.ok(!e.turno.principal, 'con alforja no pierdes el turno'); }
+  // dos en caravana con alforja
+  prep('Basra'); assert.ok(g.act(a, { t: 'viajar', destino: 'Bagdad' }).ok);
+  if (!e.turno.ccActual && !e.pend) assert.ok(g.act(a, { t: 'viajar', destino: 'Damasco' }).ok, 'dos en caravana aunque traigas alforja');
+  console.log('un solo viaje en transporte propio por turno (3 dic) OK');
+}

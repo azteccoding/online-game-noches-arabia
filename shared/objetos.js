@@ -869,6 +869,9 @@ export function burroDelMercado(e, pid, p) {   // compra un burro del mercado de
   if (j.ciudad === 'Basra' && !(e.burros > 0) && !e.burrosNorte) { e.burrosNorte = { ...BURROS.norte }; log(e, 'Se vendieron los burros de Basra: ya hay un burro a la venta en Aleppo y otro en Damasco.', { aviso: true }); }
 }
 export const BURRO_CANSADO = 'Tu burro está cansado: solo lo puedes usar una vez por turno.';   // Jorge (19 de noviembre)
+// Jorge (3 de diciembre, solo 3D): «puedes viajar una vez con transporte propio sin perder el turno, o dos veces en caravana, o una en
+// caravana y otra en transporte». De los 2 viajes del turno, solo uno puede ser en transporte propio (t.propioUsado lo marca viajarPropio).
+export const PROPIO_USADO = 'Ya viajaste una vez en transporte propio este turno: el otro viaje tiene que ser en caravana.';
 
 // Pesca (Jorge, 19 de noviembre): en Basra, con la Red de pescador, gastas tu acción principal pescando y obtienes pescado. Se vende en
 // Basra por 5, en Bagdad por 10 y en cualquier otra ciudad por 8 (precio fijo, sin impuesto); al venderlo se esfuma. La red no se gasta.
@@ -924,6 +927,7 @@ export function disponibles(data, e, pid) {
       if (c.ref === 'burro' && yafarNoMonta(e, j)) continue;                       // Yafar NPC nunca monta burro (Jorge, 19 de noviembre)
       const vida = ANIMAL_DEF[c.ref] ? ` · le quedan ${turnosAnimal(data, c)} turno(s)` : '';   // con dos del mismo tipo, se distinguen por su vida
       if (c.ref === 'burro' && t.burroUsado && dest.length) { r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con Burro' + vida, bloqueado: BURRO_CANSADO }); continue; }
+      if (t.propioUsado && dest.length) { r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con ' + ITEMS[c.ref].nombre + vida, bloqueado: PROPIO_USADO }); continue; }
       if (dest.length) r.push({ k: 'usar', uid: c.uid, titulo: 'Viajar con ' + ITEMS[c.ref].nombre + (viajeTerminaTurno(data, j, c.ref) ? ' (termina tu turno)' : MONTURA_SIGUE[c.ref] && data.objetos.transportes?.[c.ref]?.terminaTurno ? ` (con tu ${ITEMS[MONTURA_SIGUE[c.ref]].nombre.toLowerCase()} sigues con tu acción principal)` : '') + vida, destinos: dest });
       else if (c.ref === 'burro' && destinosTransporte(data, 'burro', j.ciudad).length) {   // Jorge (26 de noviembre): durante la Cruzada, desde El Cairo solo quedaba el Jorasán y no se decía por qué
         const cer = destinosTransporte(data, 'burro', j.ciudad).filter((q) => ciudadCerrada(e, q));
@@ -1022,6 +1026,7 @@ export function usar(data, e, pid, a) {
     if (!ciudadDe(data, dest) || dest === j.ciudad) return err('Destino inválido.');
     if (c.ref === 'burro' && yafarNoMonta(e, j)) return err('Yafar no monta en burro: dice que es indigno de su posición.');
     if (c.ref === 'burro' && t.burroUsado) return err(BURRO_CANSADO);   // Jorge (19 de noviembre): una vez por turno
+    if (t.propioUsado) return err(PROPIO_USADO);                        // Jorge (3 de diciembre): un solo viaje en transporte propio por turno
     if (j.pj === 'B' && j.npc && dest === 'India') return err('Yafar no tiene contactos en India: no puede ir.');
     if (!destinosTransporte(data, c.ref, j.ciudad).includes(dest)) return err(`Ahí no te lleva: ${textoTransporte(c.ref)}`);
     if (ciudadCerrada(e, dest)) return err(motivoCerrada(e, dest));

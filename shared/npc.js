@@ -174,7 +174,7 @@ function movimiento(data, e, pid) {
   log(e, `Yafar NPC (dado ${d}) ${motivo}: rumbo a ${destino}.`, { pid });
   for (const paso of ruta.slice(1, 3)) {
     if (j.eliminado || t.fin) return;
-    const an = animalPara(data, j, destino, e) || animalPara(data, j, paso, e);
+    const an = t.propioUsado ? null : animalPara(data, j, destino, e) || animalPara(data, j, paso, e);   // un solo viaje en transporte propio por turno (Jorge, 3 de diciembre)
     if (an?.ref === 'burro') t.burroUsado = true;
     if (!an && j.herido && esRutaMar(j.ciudad, paso)) { log(e, 'Yafar NPC está herido y no puede embarcarse.', { pid }); return; }   // Jorge (19 de noviembre)
     if (an) { const dst = destinosTransporte(data, an.ref, j.ciudad).includes(destino) ? destino : paso; HOOK.viajarPropio(data, e, pid, { destino: dst, motivo: ITEMS[an.ref].nombre.toLowerCase(), termina: viajeTerminaTurno(data, j, an.ref) }); if (dst === destino) return; continue; }

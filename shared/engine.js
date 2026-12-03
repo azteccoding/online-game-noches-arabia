@@ -1167,7 +1167,7 @@ registrar('msg.permiso', (data, e, args, resp) => {
 export function viajarPropio(data, e, pid, { destino, motivo, termina, consumeUid = null }) {
   const t = e.turno, j = e.jugadores[pid], origen = j.ciudad;
   if (consumeUid) quitarCarta(j, consumeUid);
-  t.tramos++; t.movio = true; j.ciudad = destino;
+  t.tramos++; t.movio = true; t.propioUsado = true; j.ciudad = destino;   // un solo viaje en transporte propio por turno (Jorge, 3 de diciembre)
   log(e, `${j.nombre} viaja de ${origen} a ${destino} en ${motivo}${termina ? ' y termina su turno' : ''}.`, { pid });
   if (motivo === 'burro' && [origen, destino].sort().join() === 'Damasco,El Cairo') hazana(data, e, pid, 'quds');
   if (termina) { t.principal = true; t.maxTramos = t.tramos; t.finTrasCC = true; }
