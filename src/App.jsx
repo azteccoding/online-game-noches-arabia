@@ -11,7 +11,7 @@ import Tablero3D from './components/Tablero3D.jsx';
 import { turnoVisible } from './game/escena3d.js';
 import { useTrasViajes } from './hooks/useTrasViajes.js';
 import { BurbujasReacciones, BotonReacciones } from './components/Reacciones.jsx';
-import { filasDeMenu } from './hooks/filasMenu.js';
+import { filasDeMenu, paresDeNumero, esTeclaMas, esTeclaMenos } from './hooks/filasMenu.js';
 import { mostrarInicio, quitarInicioCarga } from './inicio.js';
 import BarraEstado from './components/BarraEstado.jsx';
 import PanelAcciones from './components/PanelAcciones.jsx';
@@ -180,7 +180,38 @@ function Juego({ lienzo }) {
         return;
       }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      const t = ev.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+      const t = ev.target;
+      // Jorge (3 de diciembre): «cuando aparezcan ventanas para elegir número, con las teclas + y − debes poder subir los números (y
+      // aquí no acercan la cámara)». En un campo de número con el foco (cantidad, dinares o noches de un trato…), + y − lo suben o
+      // bajan de uno en uno en lugar de escribir el signo; sostenidas, siguen subiendo.
+      if ((esTeclaMas(ev) || esTeclaMenos(ev)) && t && t.tagName === 'INPUT' && t.type === 'number') {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        const b = t.parentElement && t.parentElement.querySelector(`button[aria-label="${esTeclaMas(ev) ? 'Más' : 'Menos'}"]`);
+        if (b) { if (!b.disabled) b.click(); return; }
+        const antes = t.value;
+        try { if (esTeclaMas(ev)) t.stepUp(); else t.stepDown(); } catch { return; }
+        if (t.value !== antes) t.dispatchEvent(new Event('input', { bubbles: true }));   // para que React vea el cambio (onChange)
+        return;
+      }
+      // Jorge (3 de diciembre): en la pelea de categoría A («Di tu número» o «Di tus dos números», con escudo), las teclas 1 a 6 (también
+      // las del teclado numérico) marcan ese número, uno a la vez como al tocarlo (con dos, el nuevo quita el primero que elegiste), y
+      // Enter acepta («Confirmar»). Funciona aunque el foco haya quedado en una de las casillas.
+      const numeros = document.querySelector('.decision .decision-numeros');
+      if (numeros && numeros.offsetParent && !(t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName || '') || (t.tagName === 'INPUT' && !/^(checkbox|radio)$/.test(t.type))))) {
+        const d = !ev.shiftKey && /^(?:Digit|Numpad)([1-6])$/.exec(ev.code || '');
+        if (d) {
+          ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.repeat) return;
+          const lis = [...numeros.children], li = lis.find((x) => x.textContent.trim() === d[1]) || lis[Number(d[1]) - 1];
+          const c = li && li.querySelector('input[type="checkbox"]');
+          if (c && !c.disabled && !c.checked) c.click();
+          return;
+        }
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+          const b = numeros.closest('.decision')?.querySelector(':scope > button.btn');
+          if (b && !b.disabled) { ev.preventDefault(); ev.stopImmediatePropagation(); if (!ev.repeat) b.click(); return; }
+        }
+      }
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
       const e = leer().estado; if (!e || e.fase === 'lobby') return;
       // Jorge (24 de noviembre): «en retos de tirar dados la tecla espacio siempre los tira»: si está a la vista el botón de lanzar los
       // dados (reto, pelea, flecha, dado extra…), espacio lo oprime aunque el foco esté en otra parte.
@@ -189,6 +220,13 @@ function Juego({ lienzo }) {
         if (b && !b.disabled && b.offsetParent && getComputedStyle(b).visibility !== 'hidden') { ev.preventDefault(); ev.stopImmediatePropagation(); if (!ev.repeat) b.click(); return; }
       }
       if (document.body.classList.contains('viendo-pelea')) return;   // durante la pelea no se abre nada
+      // + y − en una ventana para elegir un número (Jorge, 3 de diciembre): suben o bajan el de la decisión (como los sirvientes del
+      // reto R1) o la cantidad del producto del Bazar marcado con Shift + flechas (o bajo el mouse; si no, el primero). Sostenidas,
+      // siguen subiendo. Mientras haya uno a la vista, la cámara no se acerca ni se aleja (escena3d/camara.js).
+      if (esTeclaMas(ev) || esTeclaMenos(ev)) {
+        const par = paresDeNumero()[0];
+        if (par) { ev.preventDefault(); ev.stopImmediatePropagation(); const b = esTeclaMas(ev) ? par.mas : par.menos; if (!b.disabled) b.click(); return; }
+      }
       if (esBarra(ev)) { barraAbajo = true; ev.preventDefault(); return; }
       if (barraAbajo && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {   // | + flecha: girar la cámara, como su botón (y que la flecha no la desplace)
         ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.repeat) return;

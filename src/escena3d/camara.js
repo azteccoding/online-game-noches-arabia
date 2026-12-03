@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ANCHO, ALTO } from './medidas.js';
 import { MARCO, MARCO_Y } from './tablero.js';
 import { BANDEJA } from './dados.js';
-import { filasDeMenu } from '../hooks/filasMenu.js';
+import { filasDeMenu, paresDeNumero, esTeclaMas, esTeclaMenos } from '../hooks/filasMenu.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const suaveCubo = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -70,6 +70,7 @@ export function crearCamara(el) {
     // mirada al cielo (otra vez Shift + W, o mover la cámara, la regresa); Shift + S da media vuelta a la cámara.
     if (ev.shiftKey && ev.code === 'KeyW') { ev.preventDefault(); cieloMeta = cieloMeta ? 0 : 1; return; }
     if (ev.shiftKey && ev.code === 'KeyS') { ev.preventDefault(); cieloMeta = 0; girar(4); return; }
+    if ((esTeclaMas(ev) || esTeclaMenos(ev)) && paresDeNumero().length) return;   // ventana para elegir un número abierta: + y − son suyas (App.jsx)
     if (ev.key === '+' || ev.code === 'NumpadAdd') { ev.preventDefault(); zoomTecla(0.8); }
     else if (ev.key === '-' || ev.code === 'NumpadSubtract') { ev.preventDefault(); zoomTecla(1.25); }
   };

@@ -11,3 +11,18 @@ export function filasDeMenu() {
   if (!filas.length) filas = visibles('.hoja-ciudad .btn-viajar');   // la ventana de una ciudad (teclas «.» y «,»): Shift + flecha abajo marca «Viajar» (Jorge, 27 de noviembre)
   return filas;
 }
+
+// Jorge (3 de diciembre): en las ventanas para elegir un número (la decisión con − y +, como los sirvientes del reto R1, y la
+// cantidad de un producto del Bazar) las teclas + y − suben y bajan el número, y mientras esa ventana esté abierta no acercan ni
+// alejan la cámara. Devuelve los pares [−, +] visibles, el más indicado primero: el de la decisión, luego el de la fila marcada con
+// Shift + flechas, luego el de la fila bajo el mouse y al final los demás, en orden.
+export function paresDeNumero() {
+  const pares = [...document.querySelectorAll('button[aria-label="Más"]')].filter((b) => b.offsetParent).map((mas) => {
+    const caja = mas.parentElement, menos = caja && caja.querySelector('button[aria-label="Menos"]');
+    return menos ? { menos, mas, caja } : null;
+  }).filter(Boolean);
+  const peso = ({ caja }) => (caja.closest('.decision') ? 0 : caja.closest('.fila-marcada') ? 1 : caja.closest('li:hover') ? 2 : 3);
+  return pares.map((p, i) => ({ ...p, i })).sort((a, b) => peso(a) - peso(b) || a.i - b.i);
+}
+export const esTeclaMas = (ev) => ev.key === '+' || ev.code === 'NumpadAdd';
+export const esTeclaMenos = (ev) => ev.key === '-' || ev.code === 'NumpadSubtract';
